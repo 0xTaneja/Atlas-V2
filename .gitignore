@@ -1,0 +1,34 @@
+# Dependencies and generated build output
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Secrets and machine-local configuration
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+.npmrc
+
+# Private source exports, reviewer marks, database files, sessions and backups
+/data/*
+!/data/README.md
+/artifacts/
+/backups/
+*.log
+*.pid
+
+# Downloaded avatar originals and generated thumbnails
+/public/avatars/
+/public/avatars-small/
+
+# Editor and operating-system files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

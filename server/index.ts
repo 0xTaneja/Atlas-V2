@@ -1,0 +1,417 @@
+import express, { type ErrorRequestHandler } from "express";
+import { resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { z } from "zod";
+import { DATA, ROOT, readJson } from "./files";
+import {
+  dbReady,
+  getAnnotations,
+  getAudit,
+  readGraphSnapshot,
+  RevisionConflict,
+  saveAnnotation,
+} from "./database";
+import {
+  challenge,
+  logout,
+  requireEditor,
+  requireOrigin,
+  sessionFor,
+  verifyLogin,
+} from "./auth";
+import {
+  reviewSchema,
+  traceReviewSchema,
+  resolveReviewEvidence,
+} from "../shared/review-schema";
+import { csvCell, type Snapshot } from "../shared/model";
+import { addProfileContext } from "./profile-context";
+import { authConfig, createPrivyLogin } from "./privy";
+
+export const app = express();
+app.disable("x-powered-by");
+// Evidence-bearing workspace backups can exceed the per-review request limit.
+app.use(
+  "/api/reviews/import",
+  requireOrigin,
+  requireEditor,
+  express.json({ limit: "32mb" }),
+);
+app.use(express.json({ limit: "2mb" }));
+app.use("/api", (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  next();
+});
+app.get("/api/health", async (_req, res) =>
+  res.json({ database: (await dbReady()) ? "ready" : "unavailable" }),
+);
+app.get("/api/world", async (_req, res) => {
+  let snapshot: Snapshot | null = null;
+  try {
+    snapshot = await readGraphSnapshot();
+  } catch {
+    /* The durable source cache keeps public exploration available during database outages. */
+  }
+  if (!snapshot) {
+    snapshot = await readJson<Snapshot | null>(
+      resolve(DATA, "snapshot.json"),
+      null,
+    );
+    if (snapshot)
+      snapshot.coverage.push({
+        source: "Read cache",
+        state: "partial",
+        detail:
+          "Serving the saved Geo snapshot while the graph database is unavailable. Private review writes remain disabled.",
+      });
+  }
+  if (!snapshot) {
+    res
+      .status(503)
+      .json({ error: "Atlas is preparing its first source snapshot." });
+    return;
+  }
+  // Only the factual snapshot is public. Migration annotations and review records never enter this response.
+  res.json(await addProfileContext(snapshot));
+});
+app.get("/api/session", async (req, res) => {
+  try {
+    res.json(await sessionFor(req));
+  } catch {
+    res.json({ role: "visitor", unavailable: true });
+  }
+});
+app.post("/api/auth/challenge", requireOrigin, challenge);
+app.get("/api/auth/config", (_req, res) => res.json(authConfig()));
+app.post("/api/auth/privy", requireOrigin, createPrivyLogin());
+app.post("/api/auth/verify", requireOrigin, verifyLogin);
+app.post("/api/auth/logout", requireOrigin, logout);
+app.get("/api/reviews", requireEditor, async (_req, res) =>
+  res.json(await getAnnotations()),
+);
+app.get("/api/reviews/:id/audit", requireEditor, async (req, res) =>
+  res.json(await getAudit(String(req.params.id))),
+);
+app.put("/api/reviews/:id", requireOrigin, requireEditor, async (req, res) => {
+  const parsed = reviewSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res
+      .status(400)
+      .json({ error: parsed.error.issues.map((i) => i.message).join(" ") });
+    return;
+  }
+  const id = String(req.params.id);
+  const snapshot = await readJson<Snapshot | null>(
+    resolve(DATA, "snapshot.json"),
+    null,
+  );
+  if (!snapshot?.curators.some((c) => c.id === id)) {
+    res.status(404).json({ error: "Curator not found." });
+    return;
+  }
+  const { blankAnnotation } = await import("../shared/model");
+  const previous =
+    (await getAnnotations()).find((a) => a.curatorId === id) ??
+    blankAnnotation(id);
+  const { resolveConflicts, ...fields } = parsed.data;
+  if (previous.revision !== fields.revision) {
+    res.status(409).json({
+      error: "Another editor changed this record. Reload before saving.",
+    });
+    return;
+  }
+  try {
+    if (
+      fields.review?.state === "completed" &&
+      previous.conflicts.length &&
+      !resolveConflicts
+    ) {
+      res.status(400).json({
+        error:
+          "Resolve the preserved migration questions before completing this review.",
+      });
+      return;
+    }
+    if (fields.review) {
+      try {
+        fields.review = traceReviewSchema.parse(
+          resolveReviewEvidence(
+            fields.review,
+            previous,
+            snapshot.curators.find((c) => c.id === id)!,
+            snapshot,
+          ),
+        );
+      } catch (e) {
+        res.status(400).json({ error: (e as Error).message });
+        return;
+      }
+    }
+    res.json(
+      await saveAnnotation(
+        {
+          ...previous,
+          ...fields,
+          curatorId: id,
+          conflicts: resolveConflicts ? [] : previous.conflicts,
+        },
+        res.locals.session.userId,
+        parsed.data.revision,
+      ),
+    );
+  } catch (e) {
+    if (e instanceof RevisionConflict) {
+      res.status(409).json({ error: e.message });
+      return;
+    }
+    throw e;
+  }
+});
+app.post(
+  "/api/reviews/import",
+  requireOrigin,
+  requireEditor,
+  async (req, res) => {
+    const envelope = z
+      .object({
+        version: z.literal(2),
+        network: z.string(),
+        annotations: z.array(z.unknown()).max(2000),
+        dryRun: z.boolean().default(true),
+        exportedAt: z.string().optional(),
+      })
+      .strict()
+      .safeParse(req.body);
+    if (!envelope.success) {
+      res.status(400).json({
+        error: "Use an Atlas V2 JSON export, containing at most 2,000 records.",
+      });
+      return;
+    }
+    const snapshot = await readJson<Snapshot | null>(
+      resolve(DATA, "snapshot.json"),
+      null,
+    );
+    if (!snapshot || envelope.data.network !== snapshot.network) {
+      res
+        .status(400)
+        .json({ error: "The import belongs to a different source network." });
+      return;
+    }
+    const existing = new Map(
+      (await getAnnotations()).map((a) => [a.curatorId, a]),
+    );
+    const ids = new Set<string>();
+    const known = new Set(snapshot.curators.map((c) => c.id));
+    const changed: import("../shared/model").Annotation[] = [];
+    const conflicts: string[] = [];
+    const unknown: string[] = [];
+    let unchanged = 0;
+    const full = z
+      .object({
+        curatorId: z.string(),
+        status: z.string(),
+        tier: z.string(),
+        internalRole: z.string(),
+        rating: z.number(),
+        notes: z.string(),
+        riskState: z.string(),
+        accountType: z.string(),
+        revision: z.number(),
+        updatedAt: z.string(),
+        updatedBy: z.string(),
+        legacyBadge: z.string().optional(),
+        provenance: z.array(z.string()).max(100),
+        conflicts: z.array(z.string()).max(100),
+        review: traceReviewSchema.optional(),
+      })
+      .strict();
+    for (const row of envelope.data.annotations) {
+      const parsed = full.safeParse(row);
+      if (!parsed.success) {
+        res.status(400).json({
+          error:
+            "The import contains malformed annotations. No changes were applied.",
+        });
+        return;
+      }
+      const a = parsed.data;
+      const fields = {
+        status: a.status,
+        tier: a.tier,
+        internalRole: a.internalRole,
+        rating: a.rating,
+        notes: a.notes,
+        riskState: a.riskState,
+        accountType: a.accountType,
+        revision: a.revision,
+        ...(a.review ? { review: a.review } : {}),
+      };
+      if (!reviewSchema.safeParse(fields).success || ids.has(a.curatorId)) {
+        res.status(400).json({
+          error:
+            "The import contains invalid or duplicate records. No changes were applied.",
+        });
+        return;
+      }
+      ids.add(a.curatorId);
+      if (!known.has(a.curatorId)) {
+        unknown.push(a.curatorId);
+        continue;
+      }
+      const before = existing.get(a.curatorId);
+      if (
+        before &&
+        Object.keys(fields).every(
+          (k) =>
+            k === "revision" ||
+            JSON.stringify((before as any)[k]) ===
+              JSON.stringify((a as any)[k]),
+        ) &&
+        JSON.stringify(before.provenance) === JSON.stringify(a.provenance) &&
+        JSON.stringify(before.conflicts) === JSON.stringify(a.conflicts) &&
+        before.legacyBadge === a.legacyBadge
+      ) {
+        unchanged++;
+        continue;
+      }
+      if ((before?.revision ?? 0) !== a.revision) {
+        conflicts.push(a.curatorId);
+        continue;
+      }
+      // A pre-Trace backup has no review field: preserve the current evidence record.
+      if (!a.review && before?.review)
+        a.review = traceReviewSchema.parse(before.review);
+      if (!reviewSchema.safeParse({ ...fields, review: a.review }).success) {
+        res.status(400).json({
+          error:
+            "The imported assessment is incompatible with its saved review state. No changes were applied.",
+        });
+        return;
+      }
+      if (a.review?.state === "completed" && a.conflicts.length) {
+        res.status(400).json({
+          error:
+            "A completed review cannot contain unresolved migration questions.",
+        });
+        return;
+      }
+      changed.push(a as import("../shared/model").Annotation);
+    }
+    if (envelope.data.dryRun) {
+      res.json({
+        ready: changed.length,
+        unchanged,
+        conflicts,
+        unknown,
+        applied: 0,
+      });
+      return;
+    }
+    let applied = 0;
+    for (const a of changed) {
+      try {
+        await saveAnnotation(a, res.locals.session.userId, a.revision);
+        applied++;
+      } catch (e) {
+        if (e instanceof RevisionConflict) conflicts.push(a.curatorId);
+        else {
+          res.status(503).json({
+            error: `Import stopped after ${applied} records. Reload reviews before retrying.`,
+            applied,
+            conflicts,
+            unknown,
+          });
+          return;
+        }
+      }
+    }
+    res.json({ ready: changed.length, unchanged, conflicts, unknown, applied });
+  },
+);
+app.get("/api/reports/classifications", requireEditor, async (req, res) => {
+  const annotations = await getAnnotations();
+  const snapshot = await readJson<Snapshot | null>(
+    resolve(DATA, "snapshot.json"),
+    null,
+  );
+  if (req.query.format === "json") {
+    res.attachment("atlas-classifications-v2.json").json({
+      version: 2,
+      network: snapshot?.network,
+      exportedAt: new Date().toISOString(),
+      annotations,
+    });
+    return;
+  }
+  const header = [
+    "Curator ID",
+    "Name",
+    "Account IDs",
+    "Status",
+    "Tier",
+    "Internal role",
+    "Rating",
+    "Risk",
+    "Account type",
+    "Notes",
+    "Updated by",
+    "Updated at",
+    "Legacy badge",
+    "Provenance",
+    "Conflicts",
+    "Review state",
+    "Evidence references",
+  ];
+  const rows = annotations.map((a) => {
+    const c = snapshot?.curators.find((c) => c.id === a.curatorId);
+    return [
+      a.curatorId,
+      c?.name,
+      c?.accountIds.join(" | "),
+      a.status,
+      a.tier,
+      a.internalRole,
+      a.rating,
+      a.riskState,
+      a.accountType,
+      a.notes,
+      a.updatedBy,
+      a.updatedAt,
+      a.legacyBadge,
+      a.provenance.join(" | "),
+      a.conflicts.join(" | "),
+      a.review?.state ?? "open",
+      a.review?.citations
+        .map((c) => `[${c.number}] ${c.event.sourceId} (${c.event.occurredAt})`)
+        .join(" | ") ?? "",
+    ];
+  });
+  res
+    .type("text/csv")
+    .attachment("atlas-curator-report.csv")
+    .send(
+      "\uFEFF" +
+        [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n"),
+    );
+});
+if (existsSync(resolve(ROOT, "dist"))) {
+  app.use(express.static(resolve(ROOT, "dist")));
+  app.get("/{*path}", (_req, res) =>
+    res.sendFile(resolve(ROOT, "dist/index.html")),
+  );
+}
+const onError: ErrorRequestHandler = (error, _req, res, _next) => {
+  console.error(error instanceof Error ? error.name : "ServerError");
+  res
+    .status(503)
+    .json({ error: "Atlas could not complete this request. Please retry." });
+};
+app.use(onError);
+if (process.env.ATLAS_TEST !== "1") {
+  const port = Number(process.env.PORT || 4310);
+  app.listen(port, "127.0.0.1", () =>
+    console.log(`Atlas API: http://127.0.0.1:${port}`),
+  );
+}

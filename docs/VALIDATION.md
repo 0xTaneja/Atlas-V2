@@ -1,0 +1,106 @@
+# Atlas curator workspace validation
+
+## Repository preparation — 2026-09-13
+
+A separate checkout containing only the files selected for Git passed `npm ci` and `npm run build` without private source data or an avatar cache. Privy's optional Solana packages are aligned on kit 5.5.1 with TypeScript 5.9.3, using normal peer resolution. Both Privy SDK versions are unchanged. Missing private legacy profiles stop migration before it writes any output.
+
+The clean checkout passed **72 tests with one explicit skip** for the classification backup round-trip, which requires the private source snapshot. The populated workspace passed **all 73 tests**, including that round-trip, nonce replay rejection, editor revocation, review concurrency and durable evidence. No production validation was bypassed. The connected Privy panel also loaded with no browser runtime errors after the dependency alignment; no email or OAuth login was submitted.
+
+Credentials, private legacy exports, runtime/database files, downloaded avatar caches and local test artifacts are excluded from Git. The source snapshot checksum still matches the avatar-refresh backup. Deployment must restore operational data separately, as described in [the handoff guide](../data/README.md).
+
+## Relationship map — completed 2026-09-13
+
+The [revised graph](RELATIONSHIP-MAP.md) replaces tiny dots and overlapping bottom panels with an avatar map, explicit connection inspection and a separate six-record paginated contribution list. Graph selection no longer changes the profile until the user chooses **Open profile**. Narrowing the viewport preserves the selected view.
+
+**72 tests passed, 0 failed, 0 skipped.** Production build and the complete public/editor browser regression pass, including pan/zoom, keyboard selection, grouping, source reading, citation attachment, assessment validation, save failure recovery, conflict recovery and logout. The editor regression uses an isolated session/review fixture and local logout configuration; it does not retest a live Privy authorization.
+
+The [targeted graph runner](../scripts/graph-check.ts) additionally checks source ownership, curator/context inspection, page changes, labels within the canvas, and clickable bottom contributions above the review dock across desktop, laptop, short-window and phone layouts. [Results](../artifacts/graph-check.json) and [review previews](RELATIONSHIP-MAP.md).
+
+The entry bundle is 122.86 KB gzip and CSS is 26.65 KB gzip. The existing deferred Privy chunk-size advisory remains. No rendering dependency was added. The source snapshot checksum matches the avatar-refresh backup. Original Atlas, account-cleanup decisions and real curator assessments are unchanged.
+
+
+## Connected curator experience — 2026-09-10
+
+The [connected workspace](CONNECTED-WORKSPACE.md) adds an interactive directory activity timeline and a curator overview that joins contributions, dates, spaces and shared memberships. Graph/activity exploration and editor reviews retain their existing workflows.
+
+**69 tests passed, 0 failed, 0 skipped.** TypeScript/build and the complete public/editor browser runner pass. The targeted product runner covers period/space filtering, sources, related curators and 1600/1366/390/320-pixel layouts. The expanded typography audit covers both the directory and profile, with all sampled text treatments passing their contrast targets. [Product checks](../artifacts/product-validation.json), [contrast measurements](../artifacts/typography-validation.json), and [screenshots/design rationale](CONNECTED-WORKSPACE.md).
+
+This change affects presentation and navigation. Source records, cleanup decisions, avatar refreshes and real editor assessments are preserved. Earlier sections below record previous refinements.
+
+## Avatar refresh — 2026-09-10
+
+The [Geo avatar refresh](AVATAR-REFRESH.md) checked all 857 linked profile IDs and filled 32 previously blank images in the directory, 102 across all records. All image retrieval failures were resolved; 84 directory profiles have no source avatar relation, while three unresolved links and three conflicting source images remain explicit.
+
+**66 tests passed, 0 failed, 0 skipped.** TypeScript and production build pass. The targeted Chromium check decoded all 950 full/thumbnail files and verified image fallback, confirmed absence and a newly filled curator card without page errors. [Results](../artifacts/avatar-validation.json). Database/cache parity, unchanged assessments and non-avatar data, and both backup checksums were verified. The earlier full public/editor browser results below remain applicable; this change used the targeted avatar browser runner.
+
+## Account cleanup — 2026-09-10
+
+The later [account cleanup](ACCOUNT-CLEANUP.md) is applied: 424 directory records, 641 awaiting review and 37 archived records, all accessible through the directory selector. Every original V2 record ID is retained, with 24 additional accounts found in current rosters. Identity and membership evidence was checked on September 10; the 24,815 activities and 271 proposals remain the unchanged September 6 history snapshot.
+
+**62 tests passed, 0 failed, 0 skipped**, including six cleanup tests. TypeScript/build and the complete public/editor browser runner pass. New browser assertions cover directory/review/archive/all scopes. A separate database verification confirms all 378 assessments and review audit history are unchanged, backup checksums are valid, database/cache snapshots agree, and cleanup is idempotent. Backup and per-record human-review artifacts are under the private run directory documented above. The older counts below describe the pre-cleanup snapshot.
+
+Updated 2026-09-10. The current interface combines V3 profile hierarchy, V7 reviews and V8 curator cards/connected nodes. The user likes this refinement and requested Google/email editor access. Privy is integrated and the local process is now configured with the supplied credentials and both requested editor emails. The original Atlas and saved design files remain unchanged. See [the research and feature audit](UI-REFINEMENT.md); earlier world validation is retained in [the historical record](archive/CAMPUS-VALIDATION-2026-09-07.md).
+
+## Checks
+
+The 2026-09-10 typography refinement applies a shared type scale and palette across the directory, profiles, graphs, comparisons, review forms and sign-in. [Design decisions](TYPOGRAPHY.md) and [rendered contrast/layout measurements](../artifacts/typography-validation.json) are recorded separately. The targeted text audit samples 13 treatments; all pass, with a minimum of 4.9:1. Directory reflow checks cover laptop, phone and compact viewports. These checks do not establish a complete accessibility audit.
+
+The final typography build and complete public/editor browser runner pass, including graph interaction, comparison, mobile navigation, assessment save/conflict recovery, and logout. Public screenshots, the walkthrough and isolated editor screenshots have been refreshed. The connected Privy panel is also checked without submitting a login. The existing model/security suite's last result remains 56 passed; it was not repeated for presentation-only changes.
+
+**56 passed, 0 failed, 0 skipped** in `npm test` after restoring native Neo4j. TypeScript and the production build pass. The production entry chunk is approximately 118.5 KB gzip; Privy loads only when configured sign-in is opened. The provider SDK retains a size advisory for one of its deferred chunks. It requires optional Solana bundling peers even though embedded wallets are explicitly disabled. The real SDK also imports successfully in Chromium without runtime polyfill errors.
+
+- `npm test`: migration precedence, factual activity accounting, API privacy, origin checks, citation identity/numbering, proposal versions, source capture, completion validation, and exports, plus retained historical renderer model checks.
+- `tests/network.test.ts`: actual membership/contribution edges; exact normalized skills; unresolved identities retained separately; no inferred edge from unknown spaces/authors; memberships survive an empty activity window; bounded pages reach every matching curator while retaining the current record; finite desktop/phone layouts and curved paths.
+- `tests/curator-context.test.ts`: exact-ID public profile enrichment; no private marks or name-based identity joins; safe platform URLs; historical count validation; version-aware activity accounting; biography/social/skill search; membership versus contribution filters; editor-only classification/team/rating filters.
+- `npm run build`: type checking, local avatar derivatives, and the production client build. No new rendering dependency was added.
+- `npm run test:browser`: real cached source data for public exploration and an isolated browser-only review store for editor tests. No real curator classifications are changed.
+- `tests/auth.test.ts`: verified email/Google identity, explicit editor invitations, rejection of unverified imported accounts, current-list revocation, app changes, actual Privy ES256 verification with ephemeral test keys, wrong audience/issuer, expired/tampered tokens, forbidden origins, ignored client-forged identity fields, and sanitized provider/storage failures.
+- `npm run test:auth-browser`: real Atlas public records and isolated provider/session fixtures; Google-style full-page return, email error/retry, invalid code, change email, resend cooldown, mobile layout, single session exchange, uninvited account rejection, explicit curator access, editor tools, reload, and logout. No runtime errors. [Machine-readable result](../artifacts/auth-validation.json).
+
+The full desktop/mobile graph and editor review browser runner also passed after the auth integration, including saved reviews, revision-conflict recovery, exports, and clearing private evidence on logout. Its first run alongside the unit suite exceeded the initial source-loading timeout; the standalone rerun passed with no runtime errors. The interactive setup launcher was checked in a terminal with dummy input: the secret prompt did not echo, and invalid app configuration was rejected without starting another server.
+
+**Native Neo4j is available again.** The actual database session/login, backup round-trip, transaction concurrency, and persisted evidence checks now pass. The preserved snapshot and migration annotations initialize the local store without resetting reviews. Docker was not used.
+
+**Live Privy readiness:** the supplied server credentials passed a read-only authenticated Privy request, and both requested editor invitations were checked in the running API configuration. The real browser SDK loaded the configured app with no runtime errors. Its public configuration reports email login enabled and Google disabled. The user can use an email code now; Google needs the dashboard toggle. No verification email, OAuth authorization, or real editor login was submitted. Those final account interactions remain for the user. Configuration is process-only and must be supplied again after restart. See [setup instructions](AUTH-SETUP.md) and [the live readiness result](../artifacts/auth-live-validation.json).
+
+## Browser and visual coverage
+
+Checked at desktop 1600×1000, laptop 1280×720, and phone 390×844, with an additional compact 640×480 directory check. The workspace now uses blue-grey navigation, neutral surfaces, a teal action colour, larger reading text and semibold DM Sans headings. Graph labels and controls use the same visual system. Assessment actions stay visible while scrolling. Selecting a node dims unrelated nodes and highlights direct links without recentering the graph. Curator selection changes the open record while retaining the graph arrangement.
+
+The runner checks real relationship links; bounded curator pages and retained anchor; exact profile-skill connections; relationship filters; graph search and its empty state; visible motion; pause; keyboard activation; pan, zoom, fit, labels, and expanded view; modal suspension; reduced motion; source popover and reader; scopes; all 15 space cards; curator directory; global search; record tabs and browser history; mobile activity/graph modes; and horizontal overflow. New checks cover topic and team graph modes, focused/all page connections, directory cards/list layouts, compound filters, public social links, two/three-profile comparison and its maximum, public/editor CSV columns, and directory/record browser history. Screenshot checks assert dots remain within their SVG bounds and graph controls sit below the plotting area, including short laptop layouts.
+
+The editor scenario checks visible profile stars and persistence, team graph controls, classification/team/star filtering, private exports, attached citations, independent tab drafts, migration conflict resolution, failed-save preservation, completion, Markdown export, reload, stable numbering after detach, revision-conflict recovery, follow-up, mobile assessment layout, and clearing private controls/evidence on logout. Editor screenshots depict an isolated test assessment on real public source records, not actual team classifications.
+
+The [current public walkthrough](../artifacts/workspace-walkthrough.mp4) shows the directory, profile comparison, persistent profile, animated connections, skills, focused/all connections and the source reader. It is captured from the running application by `scripts/workspace-preview.ts`. Loading time is trimmed from the exported video; its timing metadata is in `artifacts/workspace-recording.json`.
+
+## Captured views
+
+- [Connected live Privy sign-in panel](../artifacts/auth-live-signin.png)
+- [Google/email editor sign-in — provider fixture](../artifacts/auth-editor-signin.png)
+- [Email verification code — provider fixture](../artifacts/auth-email-code.png)
+- [Phone email verification — provider fixture](../artifacts/auth-email-mobile.png)
+- [Editor workspace after login — isolated session](../artifacts/auth-editor-workspace.png)
+- [Real server's unconfigured sign-in notice](../artifacts/auth-setup-pending.png)
+- [Curator directory](../artifacts/workspace-curators.png)
+- [Side-by-side comparison](../artifacts/workspace-compare.png)
+- [Public profile and connections](../artifacts/workspace-profile.png)
+- [Shared skills](../artifacts/workspace-skills.png)
+- [Source reader](../artifacts/workspace-source.png)
+- [Laptop](../artifacts/workspace-laptop.png)
+- [Phone graph](../artifacts/workspace-mobile.png)
+- [Phone curator directory](../artifacts/workspace-mobile-curators.png)
+- [Editor profile — isolated test assessment](../artifacts/workspace-editor-profile.png)
+- [Editor filters — isolated test assessment](../artifacts/workspace-editor-curators.png)
+- [Assessment — isolated fixture](../artifacts/trace-editor-assessment.png)
+- [Completed review — isolated fixture](../artifacts/trace-editor-completed.png)
+- [Mobile assessment — isolated fixture](../artifacts/trace-editor-mobile-assessment.png)
+
+## Source and product bounds
+
+The factual snapshot was captured on 2026-09-06 at 19:01 UTC: 1,078 curator records, 15 named spaces, 1,511 membership/editor relationships, 24,815 activity records, and 271 proposals. These are observed records, not a count of unique humans or exhaustive history. Existing backfill, attribution, and proposal-history limits remain visible in the source coverage panel.
+
+The graph shows up to eight curators and fifteen spaces on desktop, or four curators and six connection groups on compact screens. The displayed counts identify this subset; search and pagination reach all matching records. Skills pages show up to twelve groups on desktop. Selection counts explicitly refer to visible connections. Default dot colours identify record type; optional modes use imported topics or authorized manual status/team fields. Graph pages prioritize actual shared context. Focused connections are explicitly a subset of the page; selection and the all-connections switch expose additional recorded edges. Motion is decorative and implies neither online presence nor a classification.
+
+Sources without an attributed space remain accessible through the source list and Activity view, without an invented space connection. The reader presents indexed metadata and available version/tally details; full original content is read in Geo. Missing source bodies, unknown space attribution, and unavailable activity are not filled with prototype content. Unsaved drafts survive switching tabs within the page; durable storage requires an explicit save.
+
+Public social links and topic labels come from the original Atlas cache, matched by a single exact legacy ID. Historical follower counts are labelled as such. No current social-account availability or fresh follower statistics are claimed. Reviewer stars and marks remain private.

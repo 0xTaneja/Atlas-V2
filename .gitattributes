@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ttf binary
+*.mp4 binary
+*.webm binary
+
+# Preserve third-party license files verbatim.
+public/fonts/*-OFL.txt -text -whitespace
