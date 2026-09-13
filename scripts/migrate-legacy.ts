@@ -1,11 +1,11 @@
 import { readdir } from "node:fs/promises";
 import { resolve } from "node:path";
-import { DATA, ROOT, readJson, writeJson } from "../server/files";
+import { DATA, LEGACY, AVATARS, readJson, writeJson } from "../server/files";
 import { migrateLegacy } from "../server/migration";
 import { NETWORK, SPACE_SPECS } from "../shared/spaces";
 import type { Snapshot } from "../shared/model";
 
-const legacy = resolve(ROOT, "data/legacy");
+const legacy = LEGACY;
 const rows = await readJson<Parameters<typeof migrateLegacy>[0] | null>(
   resolve(legacy, "curators.json"),
   null,
@@ -14,7 +14,7 @@ if (!rows)
   throw new Error(
     "Private legacy profiles are missing. Restore data/legacy/curators.json before migrating; see data/README.md. No migration was written.",
   );
-const files = await readdir(resolve(ROOT, "public/avatars/ipfs")).catch(
+const files = await readdir(resolve(AVATARS, "ipfs")).catch(
   (error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return [];
     throw error;

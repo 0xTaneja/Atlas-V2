@@ -28,7 +28,11 @@ try {
   );
 }
 await lock.writeFile(
-  JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }),
+  JSON.stringify({
+    pid: process.pid,
+    startedAt: new Date().toISOString(),
+    deploymentId: process.env.RAILWAY_DEPLOYMENT_ID,
+  }),
 );
 let cleaned = false;
 async function cleanup() {
@@ -78,24 +82,52 @@ try {
   }
   ensureActivityActors(result.snapshot);
   const ready = await dbReady();
-  const policy = await readJson<{ enabled: boolean; otherActors?: (import("../server/geo").AccountRecord & {type:string})[] }>(resolve(DATA, "cleanup-policy.json"), {enabled:false});
+  const policy = await readJson<{
+    enabled: boolean;
+    otherActors?: (import("../server/geo").AccountRecord & { type: string })[];
+  }>(resolve(DATA, "cleanup-policy.json"), { enabled: false });
   if (policy.enabled) {
     if (ready) {
-      const cleaned = cleanAccounts(result.snapshot, result.accounts, await getAnnotations(), links, policy.otherActors ?? []);
+      const cleaned = cleanAccounts(
+        result.snapshot,
+        result.accounts,
+        await getAnnotations(),
+        links,
+        policy.otherActors ?? [],
+      );
       result.snapshot = cleaned.snapshot;
-      result.snapshot.coverage.push({source:"Directory cleanup",state:"partial",detail:`${cleaned.counts.listed} directory records; ${cleaned.counts.review} awaiting review; ${cleaned.counts.archived} archived records retained. Inclusion is separate from identity verification and risk assessments.`});
+      result.snapshot.coverage.push({
+        source: "Directory cleanup",
+        state: "partial",
+        detail: `${cleaned.counts.listed} directory records; ${cleaned.counts.review} awaiting review; ${cleaned.counts.archived} archived records retained. Inclusion is separate from identity verification and risk assessments.`,
+      });
     } else {
       // An outage must not discard reviewer-backed inclusion decisions.
-      for (const curator of result.snapshot.curators) curator.directory ??= "review";
-      result.snapshot.coverage.push({source:"Directory cleanup",state:"unavailable",detail:"Existing inclusion decisions retained while reviewer storage is unavailable. Newly discovered records await review."});
+      for (const curator of result.snapshot.curators)
+        curator.directory ??= "review";
+      result.snapshot.coverage.push({
+        source: "Directory cleanup",
+        state: "unavailable",
+        detail:
+          "Existing inclusion decisions retained while reviewer storage is unavailable. Newly discovered records await review.",
+      });
     }
   }
   try {
-    const avatars = await refreshAvatars(result.snapshot, { isolateAssets: true });
+    const avatars = await refreshAvatars(result.snapshot, {
+      isolateAssets: true,
+    });
     result.snapshot.syncErrors.push(...avatars.errors);
   } catch {
-    result.snapshot.coverage = result.snapshot.coverage.filter(c => c.source !== "Profile avatars");
-    result.snapshot.coverage.push({ source: "Profile avatars", state: "unavailable", detail: "Avatar refresh was interrupted. Previous images retained; retry on the next sync." });
+    result.snapshot.coverage = result.snapshot.coverage.filter(
+      (c) => c.source !== "Profile avatars",
+    );
+    result.snapshot.coverage.push({
+      source: "Profile avatars",
+      state: "unavailable",
+      detail:
+        "Avatar refresh was interrupted. Previous images retained; retry on the next sync.",
+    });
   }
   await writeJson(resolve(DATA, "snapshot.json"), result.snapshot);
   if (nextState)

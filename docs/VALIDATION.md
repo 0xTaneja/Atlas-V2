@@ -1,5 +1,15 @@
 # Atlas curator workspace validation
 
+## Railway preparation — 2026-09-13
+
+**78 tests passed, 0 failed, 0 skipped.** The production build passes. A separate source-only release, without the private dataset or downloaded avatars, also passed `npm ci` and `npm run build`. `railway.json` validates against Railway's official JSON schema. The current Railway CLI's volume-upload and SSH command syntax was checked.
+
+A private logical transfer containing **27,627 nodes, 32,145 relationships and 1,436 operational files** was restored into a separate native Neo4j 5.26.30 database. Every file checksum and the complete graph digest match. The restore preserves exact review JSON, revisions and audit history, excludes login sessions, and rejects a second import into the populated target. The original source dataset and database remain in place.
+
+The clean release's actual production launcher was exercised against that restored store. Chromium loaded a curator profile, its graph and six contribution sources without runtime errors. Public requests to private reviews were denied. Avatar files added after the build were immediately served from the mounted storage. Restarting retained the snapshot, graph and images. A prior Railway sync lock was recovered, and a worker on an empty volume waited without generating or syncing data. Supervisor tests cover terminating service descendants on shutdown and sibling failure; setup-mode tests cover closed source/login routes and explicit readiness responses.
+
+The private [machine-readable results](../artifacts/railway-validation.json) and transfer archive stay outside Git. See [the deployment guide](RAILWAY.md) for the account steps. No Railway service was created or deployed during preparation. Cloud build execution, volume mounting, private DNS, HTTPS and real editor email/Google sign-in remain checks to complete on the deployed services. The existing deferred Privy bundle-size advisory remains.
+
 ## Repository preparation — 2026-09-13
 
 A separate checkout containing only the files selected for Git passed `npm ci` and `npm run build` without private source data or an avatar cache. Privy's optional Solana packages are aligned on kit 5.5.1 with TypeScript 5.9.3, using normal peer resolution. Both Privy SDK versions are unchanged. Missing private legacy profiles stop migration before it writes any output.

@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import type { Curator, Snapshot } from "../shared/model";
-import { readJson, ROOT } from "./files";
+import { readJson, LEGACY } from "./files";
 
 interface PublicLegacyProfile {
   entityId: string;
@@ -101,7 +101,7 @@ export function withProfileContext(
 let legacyProfiles: Promise<PublicLegacyProfile[]> | undefined;
 export async function addProfileContext(snapshot: Snapshot) {
   legacyProfiles ??= readJson<PublicLegacyProfile[]>(
-    resolve(ROOT, "data/legacy/curators.json"),
+    resolve(LEGACY, "curators.json"),
     [],
   );
   return withProfileContext(snapshot, await legacyProfiles);

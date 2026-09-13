@@ -70,6 +70,9 @@ Supply configuration through the process environment or a deployment secret mana
 | `NEO4J_USER`, `NEO4J_PASSWORD` | Authenticated database credentials |
 | `PORT` | API port; default `4310` |
 | `ATLAS_SYNC_INTERVAL_MS` | Worker interval; default five minutes, minimum one minute |
+| `ATLAS_STORAGE_ROOT` | Persistent storage root; Railway volume mount `/atlas` |
+| `ATLAS_SETUP_MODE` | `true` closes the API during the initial private data restore |
+| `ATLAS_WORKER_ENABLED` | Enable the supervised production worker after restore verification |
 
 Privy login methods and allowed origins must be configured in its dashboard. An invited email must also be verified by the provider; signing in alone does not grant editor access. Removing an invitation revokes access on subsequent API requests. Google/email access does not prove ownership of a Geo profile or confer Geo permissions.
 
@@ -95,15 +98,16 @@ Editor browser tests use isolated fixtures rather than altering real curator rev
 
 ## Deployment status
 
-Deployment is the next step. The repository does not include a deployed production environment, production credentials or the operational database.
+Railway deployment is prepared. Follow [the Railway deployment guide](docs/RAILWAY.md) to create the two services, attach storage, transfer the existing private dataset and configure Privy. The repository does not include a deployed environment, production credentials or the operational database.
 
-The production application needs the built client, supervised API and worker processes, authenticated Neo4j, durable source/avatar storage, HTTPS, the correct `ATLAS_ORIGIN` and configured Privy origins. The API serves the built client; `npm start` runs the server. Data and review history must be transferred separately from source code. The active source remains Geo testnet until a separate migration is chosen.
+The production application needs the built client, supervised API and worker processes, authenticated Neo4j, durable source/avatar storage, HTTPS, the correct `ATLAS_ORIGIN` and configured Privy origins. The API serves the built client; `npm run start:production` supervises the API and optional worker. `npm start` still runs the standalone API. Data and review history must be transferred separately from source code. The active source remains Geo testnet until a separate migration is chosen.
 
 ## Documentation
 
 - [Architecture and data boundaries](docs/ARCHITECTURE.md)
 - [Google/email and native database setup](docs/AUTH-SETUP.md)
 - [Operational data handoff](data/README.md)
+- [Railway deployment](docs/RAILWAY.md)
 - [Connected curator experience](docs/CONNECTED-WORKSPACE.md)
 - [Relationship map](docs/RELATIONSHIP-MAP.md)
 - [Validation record](docs/VALIDATION.md)

@@ -11,7 +11,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { resolve } from "node:path";
-import { DATA, ROOT, readJson, writeJson } from "../server/files";
+import { DATA, ROOT, STORAGE, readJson, writeJson } from "../server/files";
 import {
   database,
   closeDatabase,
@@ -179,9 +179,9 @@ async function finish(run: string, restore = false) {
     });
     assert.deepEqual(facts(after), facts(before), "Only avatars changed");
     for (const c of result.changes.filter((c) => c.status === "available")) {
-      const full = resolve(ROOT, "public" + c.after),
+      const full = resolve(STORAGE, "public" + c.after),
         small = resolve(
-          ROOT,
+          STORAGE,
           "public" + c.after.replace("/avatars/", "/avatars-small/") + ".webp",
         );
       assert(

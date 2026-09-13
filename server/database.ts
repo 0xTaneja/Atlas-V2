@@ -43,26 +43,36 @@ export async function readGraphSnapshot(): Promise<Snapshot | null> {
   );
   return r.records.length ? JSON.parse(r.records[0].get("json")) : null;
 }
+export async function hasGraphSnapshot(): Promise<boolean> {
+  const r = await database().executeQuery(
+    "MATCH (s:AtlasSnapshot {id:$id}) RETURN s.json IS NOT NULL AS ready",
+    { id: NETWORK },
+  );
+  return r.records[0]?.get("ready") === true;
+}
 /** Avatar updates change the stored document, without rewriting activity nodes. */
 export async function persistAvatarSnapshot(before: Snapshot, after: Snapshot) {
   const facts = (s: Snapshot) => ({
     ...s,
-    coverage: s.coverage.filter(c => c.source !== "Profile avatars"),
+    coverage: s.coverage.filter((c) => c.source !== "Profile avatars"),
     curators: s.curators.map(({ avatar, avatarSource, ...c }) => c),
   });
   if (JSON.stringify(facts(before)) !== JSON.stringify(facts(after)))
     throw new Error("Avatar update contains unrelated changes");
   const session = database().session();
   try {
-    await session.executeWrite(async tx => {
+    await session.executeWrite(async (tx) => {
       const row = await tx.run(
         "MATCH (s:AtlasSnapshot {id:$id}) SET s.avatarWriteLock=coalesce(s.avatarWriteLock,0)+1 RETURN s.json AS json",
         { id: NETWORK },
       );
       if (row.records[0]?.get("json") !== JSON.stringify(before))
-        throw new RevisionConflict("Source snapshot changed during avatar refresh");
+        throw new RevisionConflict(
+          "Source snapshot changed during avatar refresh",
+        );
       await tx.run("MATCH (s:AtlasSnapshot {id:$id}) SET s.json=$json", {
-        id: NETWORK, json: JSON.stringify(after),
+        id: NETWORK,
+        json: JSON.stringify(after),
       });
     });
   } finally {

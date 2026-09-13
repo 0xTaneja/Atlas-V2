@@ -14,6 +14,10 @@ The exact current directory/cleanup state requires the existing database and run
 
 Deployment will provision durable storage and transfer the existing dataset separately from the Git push. Use an appropriate Neo4j backup/restore procedure for the database; do not copy an active physical database store. Application backups are documented in the local cleanup and avatar-refresh reports. Do not run migration or reseeding as an automatic deployment step.
 
+The [Railway guide](../docs/RAILWAY.md) now provides a checked logical transfer using `npm run deployment:export`. It preserves source nodes/relationships and exact annotation/audit records, excluding login sessions. The archive includes a file manifest and graph digest. `deployment:verify` checks the supplied bundle; `deployment:import` requires an empty target database, setup mode, a disabled worker and dedicated storage. Existing reviews are never overwritten by an import.
+
+With `ATLAS_STORAGE_ROOT=/atlas`, the runtime paths become `/atlas/data/runtime`, `/atlas/data/legacy`, `/atlas/public/avatars` and `/atlas/public/avatars-small`. Only the two avatar directories have public HTTP routes. Private data and the incoming transfer bundle remain outside the frontend build and public routes.
+
 ## Clean source checkout
 
 `npm ci` and `npm run build` work without local data. The build creates an empty thumbnail manifest when no avatar cache is installed. The API reports that its first source snapshot is not ready until data is provisioned; it does not generate fictional curators.

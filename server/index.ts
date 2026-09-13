@@ -2,9 +2,11 @@ import express, { type ErrorRequestHandler } from "express";
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
 import { z } from "zod";
-import { DATA, ROOT, readJson } from "./files";
+import { DATA, ROOT, AVATARS, AVATAR_THUMBNAILS, readJson } from "./files";
 import {
   dbReady,
+  closeDatabase,
+  hasGraphSnapshot,
   getAnnotations,
   getAudit,
   readGraphSnapshot,
@@ -46,6 +48,23 @@ app.use("/api", (_req, res, next) => {
 app.get("/api/health", async (_req, res) =>
   res.json({ database: (await dbReady()) ? "ready" : "unavailable" }),
 );
+app.get("/api/ready", async (_req, res) => {
+  const source = existsSync(resolve(DATA, "snapshot.json"));
+  const database = await hasGraphSnapshot().catch(() => false);
+  const setup = process.env.ATLAS_SETUP_MODE === "true";
+  const ready = source && database && !setup;
+  res.status(ready ? 200 : 503).json({ ready, source, database, setup });
+});
+// Provisioning can serve its health endpoint while private data is restored.
+app.use("/api", (_req, res, next) => {
+  if (process.env.ATLAS_SETUP_MODE === "true") {
+    res
+      .status(503)
+      .json({ error: "Atlas is being prepared. Please try again shortly." });
+    return;
+  }
+  next();
+});
 app.get("/api/world", async (_req, res) => {
   let snapshot: Snapshot | null = null;
   try {
@@ -396,6 +415,21 @@ app.get("/api/reports/classifications", requireEditor, async (req, res) => {
         [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n"),
     );
 });
+// Serve current volume files, including images added after the frontend build.
+// Never expose the storage root, private imports, or legacy exports.
+for (const [route, directory] of [
+  ["/avatars", AVATARS],
+  ["/avatars-small", AVATAR_THUMBNAILS],
+]) {
+  app.use(
+    route,
+    express.static(directory, {
+      dotfiles: "deny",
+      fallthrough: false,
+      maxAge: "1h",
+    }),
+  );
+}
 if (existsSync(resolve(ROOT, "dist"))) {
   app.use(express.static(resolve(ROOT, "dist")));
   app.get("/{*path}", (_req, res) =>
@@ -403,6 +437,10 @@ if (existsSync(resolve(ROOT, "dist"))) {
   );
 }
 const onError: ErrorRequestHandler = (error, _req, res, _next) => {
+  if ([403, 404].includes(error?.status)) {
+    res.status(error.status).end();
+    return;
+  }
   console.error(error instanceof Error ? error.name : "ServerError");
   res
     .status(503)
@@ -411,7 +449,16 @@ const onError: ErrorRequestHandler = (error, _req, res, _next) => {
 app.use(onError);
 if (process.env.ATLAS_TEST !== "1") {
   const port = Number(process.env.PORT || 4310);
-  app.listen(port, "127.0.0.1", () =>
-    console.log(`Atlas API: http://127.0.0.1:${port}`),
+  const host =
+    process.env.HOST ||
+    (process.env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1");
+  const server = app.listen(port, host, () =>
+    console.log(`Atlas API listening on ${host}:${port}`),
   );
+  const shutdown = () => {
+    server.close(() => void closeDatabase().finally(() => process.exit(0)));
+    server.closeIdleConnections();
+  };
+  process.once("SIGTERM", shutdown);
+  process.once("SIGINT", shutdown);
 }

@@ -5,7 +5,14 @@ import { resolve } from "node:path";
 import sharp from "sharp";
 import type { Curator, Snapshot } from "../shared/model";
 import { graphql } from "./geo";
-import { DATA, ROOT, readJson, writeJson } from "./files";
+import {
+  DATA,
+  ROOT,
+  AVATARS,
+  AVATAR_THUMBNAILS,
+  readJson,
+  writeJson,
+} from "./files";
 
 sharp.concurrency(1);
 sharp.cache({ memory: 16, files: 8, items: 32 });
@@ -326,15 +333,15 @@ export async function cacheGeoAvatar(uri: string) {
   if (ipfsImageUri(uri) !== uri) throw new Error("Invalid canonical IPFS URI");
   const key = createHash("sha256").update(uri).digest("hex");
   const name = `${key}.webp`,
-    full = resolve(ROOT, "public/avatars/geo", name),
-    small = resolve(ROOT, "public/avatars-small/geo", `${name}.webp`);
+    full = resolve(AVATARS, "geo", name),
+    small = resolve(AVATAR_THUMBNAILS, "geo", `${name}.webp`);
   if ((await validCachedImage(full)) && (await validCachedImage(small)))
     return `/avatars/geo/${name}`;
   // Reuse the existing content-addressed original before querying gateways.
   const [cid, ...parts] = uri.slice(7).split("/");
   let data: Buffer | undefined;
   if (!parts.length) {
-    const directory = resolve(ROOT, "public/avatars/ipfs");
+    const directory = resolve(AVATARS, "ipfs");
     const names = await readdir(directory).catch(() => []);
     for (const local of names.filter((n) => n.startsWith(cid + "."))) {
       try {
@@ -371,8 +378,8 @@ export async function cacheGeoAvatar(uri: string) {
     })
     .webp({ quality: 82 })
     .toBuffer();
-  await mkdir(resolve(ROOT, "public/avatars/geo"), { recursive: true });
-  await mkdir(resolve(ROOT, "public/avatars-small/geo"), { recursive: true });
+  await mkdir(resolve(AVATARS, "geo"), { recursive: true });
+  await mkdir(resolve(AVATAR_THUMBNAILS, "geo"), { recursive: true });
   await writeFile(full, fullBytes);
   await writeFile(small, smallBytes);
   return `/avatars/geo/${name}`;
