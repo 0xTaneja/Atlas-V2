@@ -13,6 +13,7 @@ export const activityLabel: Record<Activity["kind"], string> = {
   "governance-vote": "Governance vote",
   "entity-vote": "Entity vote",
   comment: "Comment",
+  debate: "Debate",
   ranking: "Ranking",
 };
 export function emptyReview(): ReviewRecord {
@@ -73,13 +74,21 @@ export function curatorActivity(
   now = Date.now(),
 ) {
   const unique = new Map(
-    c.accountIds.flatMap((id) => index.get(id) ?? []).map((e) => [e.id, e]),
+    c.accountIds
+      .flatMap((id) => index.get(id) ?? [])
+      .map((e) => [citationKey(e), e]),
   );
   return [...unique.values()]
-    .filter((e) => !days || Date.parse(e.occurredAt) >= now - days * 86400000)
+    .filter(
+      (e) =>
+        Number.isFinite(Date.parse(e.occurredAt)) &&
+        Date.parse(e.occurredAt) <= now &&
+        (!days || Date.parse(e.occurredAt) > now - days * 86400000),
+    )
     .sort(
       (a, b) =>
-        b.occurredAt.localeCompare(a.occurredAt) || a.id.localeCompare(b.id),
+        Date.parse(b.occurredAt) - Date.parse(a.occurredAt) ||
+        a.id.localeCompare(b.id),
     );
 }
 export interface TraceGroup {

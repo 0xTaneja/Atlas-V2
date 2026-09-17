@@ -14,12 +14,14 @@ import {
   INTERNAL_ROLES,
   STATUS,
   TIERS,
+  tierForRating,
   type Annotation,
   type Curator,
   type ReviewCitation,
 } from "../shared/model";
 import { activityLabel, emptyReview, reviewMarkdown } from "../shared/trace";
 import { reviewSchema } from "../shared/review-schema";
+import { RatingStars } from "./CuratorContext";
 
 export function Assessment({
   curator,
@@ -47,7 +49,22 @@ export function Assessment({
   >(null);
   const review = draft.review ?? emptyReview();
   const change = <K extends keyof Annotation>(key: K, value: Annotation[K]) =>
-    onChange({ ...draft, [key]: value });
+    onChange({
+      ...draft,
+      [key]: value,
+      ...(key === "rating" ? { tier: tierForRating(Number(value)) } : {}),
+    });
+  const workflow = review.workflow ?? {
+    owner: "",
+    priority: "normal" as const,
+    dueAt: null,
+    reason: "",
+  };
+  const setWorkflow = (patch: Partial<typeof workflow>) =>
+    onChange({
+      ...draft,
+      review: { ...review, workflow: { ...workflow, ...patch } },
+    });
   const save = async (state: "follow-up" | "completed") => {
     const {
       status,
@@ -61,7 +78,7 @@ export function Assessment({
     } = draft;
     const fields = {
       status,
-      tier,
+      tier: tierForRating(rating),
       internalRole,
       rating,
       notes,
@@ -129,13 +146,13 @@ export function Assessment({
           />
           <div className="citation-heading">
             <Pin size={14} />
-            <strong>Attached evidence</strong>
+            <strong>Saved review sources</strong>
             <span>{review.citations.length} sources</span>
           </div>
           {!review.citations.length && (
             <p className="muted">
-              No sources attached. You can keep this review for follow-up while
-              you gather evidence.
+              No sources saved. You can keep this review for follow-up while you
+              gather evidence.
             </p>
           )}
           {review.citations.map((p) => (
@@ -227,9 +244,7 @@ export function Assessment({
                   onChange({
                     ...draft,
                     status: e.target.value as Annotation["status"],
-                    tier: ["active", "inactive"].includes(e.target.value)
-                      ? draft.tier
-                      : "",
+                    tier: tierForRating(draft.rating),
                   })
                 }
               >
@@ -240,28 +255,26 @@ export function Assessment({
                 ))}
               </select>
             </label>
+            <div className="field review-rating-field">
+              <span>Curator rating & tier</span>
+              <RatingStars
+                rating={draft.rating}
+                onChange={(rating) => change("rating", rating)}
+                disabled={saving}
+              />
+              <strong>{tierForRating(draft.rating) || "Unrated"}</strong>
+              <small>1–2★ Copper · 3★ Silver · 4★ Gold · 5★ Platinum</small>
+              {!!draft.tier && draft.tier !== tierForRating(draft.rating) && (
+                <small>
+                  Previous tier: {draft.tier}. Saving aligns it with the star
+                  rating.
+                </small>
+              )}
+            </div>
             <label className="field">
-              Curator tier
+              Team
               <select
-                aria-label="Curator tier"
-                value={draft.tier}
-                disabled={!["active", "inactive"].includes(draft.status)}
-                onChange={(e) =>
-                  change("tier", e.target.value as Annotation["tier"])
-                }
-              >
-                <option value="">Not assigned</option>
-                {Object.keys(TIERS).map((t) => (
-                  <option key={t} value={t}>
-                    {t.charAt(0).toUpperCase() + t.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              Internal role
-              <select
-                aria-label="Internal role"
+                aria-label="Team"
                 value={draft.internalRole}
                 onChange={(e) =>
                   change(
@@ -278,13 +291,74 @@ export function Assessment({
                 ))}
               </select>
             </label>
+            <details className="review-workflow" open={!!review.workflow}>
+              <summary>Follow-up ownership & timing</summary>
+              <label className="field">
+                Owner
+                <input
+                  aria-label="Review owner"
+                  maxLength={120}
+                  value={workflow.owner}
+                  placeholder="Teammate name or handle"
+                  onChange={(e) => setWorkflow({ owner: e.target.value })}
+                />
+              </label>
+              <label className="field">
+                Priority
+                <select
+                  aria-label="Review priority"
+                  value={workflow.priority}
+                  onChange={(e) =>
+                    setWorkflow({
+                      priority: e.target.value as typeof workflow.priority,
+                    })
+                  }
+                >
+                  <option value="normal">Normal</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </label>
+              <label className="field">
+                Review by (UTC)
+                <input
+                  aria-label="Review due date"
+                  type="date"
+                  value={workflow.dueAt?.slice(0, 10) ?? ""}
+                  onChange={(e) =>
+                    setWorkflow({
+                      dueAt: e.target.value
+                        ? new Date(
+                            `${e.target.value}T23:59:59.000Z`,
+                          ).toISOString()
+                        : null,
+                    })
+                  }
+                />
+              </label>
+              <label className="field">
+                Follow-up reason
+                <textarea
+                  aria-label="Follow-up reason"
+                  maxLength={1000}
+                  rows={3}
+                  value={workflow.reason}
+                  placeholder="What should be checked next?"
+                  onChange={(e) => setWorkflow({ reason: e.target.value })}
+                />
+              </label>
+              <small>
+                Private team coordination. Saving a follow-up sends no email or
+                notification.
+              </small>
+            </details>
             <details
               className="advanced-review"
               open={
                 draft.riskState !== "none" || draft.accountType !== "unknown"
               }
             >
-              <summary>Risk, account type & rating</summary>
+              <summary>Risk & account type</summary>
               <label className="field">
                 Risk assessment
                 <select
@@ -316,21 +390,6 @@ export function Assessment({
                 >
                   {["unknown", "human", "automation", "test"].map((t) => (
                     <option key={t}>{t}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                Rating
-                <select
-                  aria-label="Rating"
-                  value={draft.rating}
-                  onChange={(e) => change("rating", Number(e.target.value))}
-                >
-                  <option value={0}>Unrated</option>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>
-                      {n} / 5
-                    </option>
                   ))}
                 </select>
               </label>

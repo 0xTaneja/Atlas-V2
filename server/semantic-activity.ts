@@ -2,9 +2,14 @@ import { graphql, paginate, timestamp } from "./geo";
 import { GEO_ENDPOINT } from "../shared/spaces";
 import type { Activity, Snapshot } from "../shared/model";
 
-// Live ontology IDs, verified on 2026-09-06. Authorship comes from versioned edits.
-const COMMENT = "82f6123a03234c6ca811701c5bc026e9";
-const RANKING = "5c74731dfabb4dc8b5c53346521c639a";
+// Debate verified against the Type entity and actual instances on 2026-09-17.
+// Same-name Skill, Tag and Page records are deliberately not content types.
+export const SEMANTIC_TYPES = {
+  comment: "82f6123a03234c6ca811701c5bc026e9",
+  ranking: "5c74731dfabb4dc8b5c53346521c639a",
+  debate: "fd51f93520634617be397b672b23364c",
+} as const;
+export type SemanticKind = keyof typeof SEMANTIC_TYPES;
 interface Entity {
   id: string;
   name: string;
@@ -16,30 +21,23 @@ interface Version {
   createdById: string | null;
   createdAt: string;
 }
-export async function syncCommentsAndRankings(snapshot: Snapshot) {
-  const records = await graphql<{
-    comments: { nodes: Entity[] };
-    rankings: { nodes: Entity[] };
-  }>(
-    `query AtlasSemanticActivity { comments: entitiesConnection(first: 12, typeId: "${COMMENT}", orderBy: UPDATED_AT_DESC) { nodes { id name spaceIds } } rankings: entitiesConnection(first: 12, typeId: "${RANKING}", orderBy: UPDATED_AT_DESC) { nodes { id name spaceIds } } }`,
+export async function syncSemanticActivity(
+  snapshot: Snapshot,
+  kinds: SemanticKind[] = ["comment", "ranking", "debate"],
+) {
+  const records = await graphql<Record<SemanticKind, { nodes: Entity[] }>>(
+    `query AtlasSemanticActivity { ${kinds.map((kind) => `${kind}: entitiesConnection(first: 12, typeId: "${SEMANTIC_TYPES[kind]}", orderBy: UPDATED_AT_DESC) { nodes { id name spaceIds } }`).join(" ")} }`,
   );
-  const jobs = [
-    ...records.comments.nodes.map((entity) => ({
-      entity,
-      kind: "comment" as const,
-    })),
-    ...records.rankings.nodes.map((entity) => ({
-      entity,
-      kind: "ranking" as const,
-    })),
-  ].flatMap((row) =>
-    row.entity.spaceIds.slice(0, 3).map((spaceId) => ({ ...row, spaceId })),
-  );
+  const jobs = kinds
+    .flatMap((kind) => records[kind].nodes.map((entity) => ({ entity, kind })))
+    .flatMap((row) =>
+      row.entity.spaceIds.slice(0, 3).map((spaceId) => ({ ...row, spaceId })),
+    );
   const observed: {
     version: Version;
     entityId: string;
     spaceId: string;
-    kind: "comment" | "ranking";
+    kind: SemanticKind;
   }[] = [];
   let failed = 0;
   for (let i = 0; i < jobs.length; i += 3) {
@@ -81,6 +79,10 @@ export async function syncCommentsAndRankings(snapshot: Snapshot) {
       { ids: ids.slice(i, i + 80) },
       5,
     );
+    if (!page.complete) {
+      ids.slice(i, i + 80).forEach((id) => ambiguous.add(id));
+      failed++;
+    }
     for (const edit of page.nodes) {
       if (keys.has(edit.editId)) ambiguous.add(edit.editId);
       keys.set(edit.editId, edit.versionKey);
@@ -95,37 +97,69 @@ export async function syncCommentsAndRankings(snapshot: Snapshot) {
     const at = timestamp(edit.createdAt);
     if (!at) continue;
     const id = `edit:${edit.editId}:${key}`;
-    const previous = events.get(id);
-    const observedKinds = [
-      ...new Set([...(previous?.observedKinds ?? []), row.kind]),
-    ];
-    const spaceIds = [
-      ...new Set([
-        ...(previous?.spaceIds ??
-          (previous?.spaceId ? [previous.spaceId] : [])),
-        row.spaceId,
-      ]),
-    ];
-    const event: Activity = {
-      id,
-      kind: observedKinds.length === 1 ? observedKinds[0] : "edit",
-      observedKinds,
-      entityIds: [...new Set([...(previous?.entityIds ?? []), row.entityId])],
-      accountId: edit.createdById,
-      spaceId: spaceIds.length === 1 ? spaceIds[0] : null,
-      spaceIds,
-      occurredAt: at,
-      title: edit.name || `Updated a ${row.kind}`,
-      sourceId: edit.editId,
-      attribution: edit.createdById ? "source" : "unknown",
-    };
+    const event = mergeSemanticEdit(
+      events.get(id),
+      {
+        id,
+        kind: row.kind,
+        entityIds: [row.entityId],
+        accountId: edit.createdById,
+        spaceId: row.spaceId,
+        occurredAt: at,
+        title: edit.name || `Updated a ${row.kind}`,
+        sourceId: edit.editId,
+        attribution: edit.createdById ? "source" : "unknown",
+      },
+      row.kind,
+    );
     events.set(id, event);
     resolved++;
   }
   snapshot.activities = [...events.values()];
+  snapshot.coverage = snapshot.coverage.filter(
+    (c) =>
+      !["Comments and rankings", "Debates, comments and rankings"].includes(
+        c.source,
+      ),
+  );
   snapshot.coverage.push({
-    source: "Comments and rankings",
-    state: failed === jobs.length && jobs.length ? "unavailable" : "partial",
-    detail: `${records.comments.nodes.length} recently updated comments and ${records.rankings.nodes.length} rankings inspected; ${resolved} change-to-edit mappings resolved; ${failed} history requests unavailable. Authors come from per-entity edit history. Edits are counted once globally; the latest 10 versions per sampled entity/space are inspected.`,
+    source: "Debates, comments and rankings",
+    state: failed >= jobs.length && jobs.length ? "unavailable" : "partial",
+    detail: `${kinds.map((kind) => `${records[kind].nodes.length} ${kind} records`).join(", ")} inspected; ${resolved} change-to-edit mappings resolved; ${failed} history requests or key pages unavailable. Authors come from per-entity edit history, not participant names. Edits are counted once globally; the latest 10 versions for up to 3 spaces per sampled entity are inspected. Debate edits take the primary display label when an edit touches multiple typed records. This is a bounded recent sample, not complete debate history.`,
   });
+}
+
+/** Keep one edit identity even if it changes both a debate and other typed records. */
+export function mergeSemanticEdit(
+  previous: Activity | undefined,
+  incoming: Activity,
+  kind: SemanticKind,
+): Activity {
+  const observedKinds = [
+    ...new Set([...(previous?.observedKinds ?? []), kind]),
+  ];
+  const spaceIds = [
+    ...new Set([
+      ...(previous?.spaceIds ?? (previous?.spaceId ? [previous.spaceId] : [])),
+      ...(incoming.spaceIds ?? (incoming.spaceId ? [incoming.spaceId] : [])),
+    ]),
+  ];
+  return {
+    ...previous,
+    ...incoming,
+    kind: observedKinds.includes("debate")
+      ? "debate"
+      : observedKinds.length === 1
+        ? observedKinds[0]
+        : "edit",
+    observedKinds,
+    entityIds: [
+      ...new Set([
+        ...(previous?.entityIds ?? []),
+        ...(incoming.entityIds ?? []),
+      ]),
+    ],
+    spaceIds,
+    spaceId: spaceIds.length === 1 ? spaceIds[0] : null,
+  };
 }

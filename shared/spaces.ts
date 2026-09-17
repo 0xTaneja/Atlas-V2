@@ -112,6 +112,10 @@ export const SPACE_IDS = SPACE_SPECS.map((s) => s[0]);
 export function geoSpaceUrl(id: string) {
   return `https://www.geobrowser.io/space/${id}`;
 }
+/** Geo NavUtils.toProposal uses the governance route and a proposalId query. */
+export function geoProposalUrl(spaceId: string, proposalId: string) {
+  return `${geoSpaceUrl(encodeURIComponent(spaceId))}/governance?${new URLSearchParams({ proposalId })}`;
+}
 export function canonicalId(value: string) {
   return value.replaceAll("-", "").toLowerCase();
 }

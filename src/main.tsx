@@ -6,6 +6,8 @@ import "./network.css";
 import "./workspace.css";
 import "./product.css";
 import "./relationships.css";
+import "./analytics.css";
+import "./refinement.css";
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

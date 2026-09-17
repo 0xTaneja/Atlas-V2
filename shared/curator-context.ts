@@ -1,5 +1,7 @@
 import type { Activity, Annotation, Curator, Snapshot } from "./model";
 import { citationKey, eventSpaces } from "./trace";
+import { activityStatusFromLast, followerCount } from "./analytics";
+import { displayedTier } from "./model";
 
 export const TOPICS: Record<string, string> = {
   "Geo Builders": "#c77d49",
@@ -60,7 +62,11 @@ export function curatorContextIndex(snapshot: Snapshot, events: Activity[]) {
   for (const e of snapshot.activities)
     for (const c of e.accountId ? (byAccount.get(e.accountId) ?? []) : []) {
       const row = data.get(c.id)!;
-      if (e.occurredAt && (!row.last || e.occurredAt > row.last))
+      if (
+        Number.isFinite(Date.parse(e.occurredAt)) &&
+        Date.parse(e.occurredAt) <= Date.now() &&
+        (!row.last || Date.parse(e.occurredAt) > Date.parse(row.last))
+      )
         row.last = e.occurredAt;
     }
   for (const membership of snapshot.memberships)
@@ -82,6 +88,8 @@ export type DirectoryFilters = {
   team: string;
   rating: string;
   directory?: string;
+  followers?: string;
+  activityStatus?: string;
 };
 export const emptyDirectoryFilters: DirectoryFilters = {
   query: "",
@@ -95,6 +103,8 @@ export const emptyDirectoryFilters: DirectoryFilters = {
   team: "",
   rating: "",
   directory: "listed",
+  followers: "",
+  activityStatus: "",
 };
 export function filterCurators(
   snapshot: Snapshot,
@@ -110,7 +120,9 @@ export function filterCurators(
     const row = index.get(c.id)!,
       a = byId.get(c.id);
     return (
-      (!filters.directory || filters.directory === "all" || (c.directory ?? "listed") === filters.directory) &&
+      (!filters.directory ||
+        filters.directory === "all" ||
+        (c.directory ?? "listed") === filters.directory) &&
       matchesCurator(c, filters.query) &&
       (!filters.topic || c.profileContext?.topic === filters.topic) &&
       (!filters.skill ||
@@ -123,10 +135,20 @@ export function filterCurators(
         (filters.activity === "unresolved" && c.identity !== "resolved")) &&
       (!filters.social ||
         !!c.profileContext?.links.some((l) => l.platform === filters.social)) &&
+      (!filters.followers ||
+        (filters.followers === "unknown"
+          ? followerCount(c) === null
+          : followerCount(c) !== null &&
+            followerCount(c)! >= Number(filters.followers))) &&
+      (!filters.activityStatus ||
+        activityStatusFromLast(c, row.last, snapshot) ===
+          filters.activityStatus) &&
       (!editor ||
         ((!filters.status || (a?.status ?? "new") === filters.status) &&
           (!filters.tier ||
-            (filters.tier === "none" ? !a?.tier : a?.tier === filters.tier)) &&
+            (filters.tier === "none"
+              ? !displayedTier(a)
+              : displayedTier(a) === filters.tier)) &&
           (!filters.team || a?.internalRole === filters.team) &&
           (!filters.rating ||
             (filters.rating === "unrated"

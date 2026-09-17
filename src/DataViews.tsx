@@ -44,6 +44,7 @@ import {
   eventInSpace,
   blankAnnotation,
   csvCell,
+  displayedTier,
   INTERNAL_ROLES,
   proposalState,
   STATUS,
@@ -56,7 +57,7 @@ import {
   type Snapshot,
   type Space,
 } from "../shared/model";
-import { geoSpaceUrl } from "../shared/spaces";
+import { geoSpaceUrl, geoProposalUrl } from "../shared/spaces";
 import TraceDialog from "./TraceDialog";
 
 const date = (s: string | null) =>
@@ -190,7 +191,7 @@ const eventIcon = (kind: string) =>
     <Vote size={15} />
   ) : kind === "edit" ? (
     <BookOpen size={15} />
-  ) : kind === "comment" ? (
+  ) : kind === "comment" || kind === "debate" ? (
     <MessageCircle size={15} />
   ) : (
     <FileText size={15} />
@@ -862,11 +863,11 @@ function ProposalDetail({
       ))}
       <a
         className="secondary full-width"
-        href={geoSpaceUrl(p.spaceId)}
+        href={geoProposalUrl(p.spaceId, p.id)}
         target="_blank"
         rel="noreferrer"
       >
-        Open the space in Geo
+        Open proposal in Geo
         <ExternalLink size={15} />
       </a>
       <p className="data-note">
@@ -906,13 +907,21 @@ function ReviewDirectory({
         (filter === "conflicts" && a.conflicts.length) ||
         (filter === "risk" && a.riskState !== "none") ||
         (filter === "inactive" && a.status === "inactive") ||
-        (filter === "new" && a.status === "new"),
+        (filter === "new" && a.status === "new") ||
+        (filter === "follow-up" && a.review?.state === "follow-up") ||
+        (filter === "due" &&
+          a.review?.state !== "completed" &&
+          !!a.review?.workflow?.dueAt &&
+          Date.parse(a.review.workflow.dueAt) < Date.now()) ||
+        (filter === "urgent" &&
+          a.review?.state !== "completed" &&
+          a.review?.workflow?.priority === "urgent"),
     )
     .filter((a) => {
       const c = curatorsById.get(a.curatorId);
       return (
         !query.trim() ||
-        `${c?.name ?? ""} ${c?.accountIds.join(" ") ?? ""}`
+        `${c?.name ?? ""} ${c?.accountIds.join(" ") ?? ""} ${a.review?.workflow?.owner ?? ""}`
           .toLowerCase()
           .includes(query.trim().toLowerCase())
       );
@@ -956,6 +965,9 @@ function ReviewDirectory({
           }}
         >
           <option value="all">All assessments</option>
+          <option value="follow-up">Saved for follow-up</option>
+          <option value="due">Overdue reviews</option>
+          <option value="urgent">Urgent reviews</option>
           <option value="new">Unreviewed classifications</option>
           <option value="conflicts">Migration conflicts</option>
           <option value="risk">Risk assessments</option>
@@ -1010,7 +1022,22 @@ function ReviewDirectory({
             >
               {STATUS[a.status].label}
             </span>
-            {a.tier && <span className="tier-badge">{a.tier}</span>}
+            {displayedTier(a) && (
+              <span className="tier-badge">
+                {displayedTier(a)} · {a.rating}★
+              </span>
+            )}
+            {a.review?.workflow && (
+              <span className="review-owner-context">
+                {a.review.workflow.owner || "Unassigned"}
+                <small>
+                  {a.review.workflow.priority}
+                  {a.review.workflow.dueAt
+                    ? ` · due ${date(a.review.workflow.dueAt)}`
+                    : ""}
+                </small>
+              </span>
+            )}
             <ArrowUpRight size={17} />
           </button>
         );

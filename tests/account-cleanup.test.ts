@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cleanAccounts } from "../server/account-cleanup";
+import { buildAnalytics, defaultAnalyticsFilters } from "../shared/analytics";
 import { blankAnnotation, type Curator, type Snapshot } from "../shared/model";
 import type { AccountRecord } from "../server/geo";
 import {
@@ -95,6 +96,60 @@ test("cleanup distinguishes participation, missing identity and existing decisio
   assert.equal(result.snapshot.curators[0].avatar, "");
   assert.deepEqual({ s, annotations }, original);
   assert.equal(result.snapshot.curators.length, s.curators.length);
+});
+
+test("confirmed automation stays archived across cleanup and out of default curator analytics", () => {
+  const s = snapshot([person("Web Knowledge", ["bot-account"], "bot-profile")]);
+  s.memberships = [
+    { accountId: "bot-account", spaceId: "space", role: "editor" },
+  ];
+  s.activities = [
+    {
+      id: "edit:bot:1",
+      accountId: "bot-account",
+      spaceId: "space",
+      sourceId: "bot",
+      kind: "edit",
+      occurredAt: s.fetchedAt!,
+      title: "Source record retained",
+      attribution: "source",
+    },
+  ];
+  const annotations = [
+    {
+      ...blankAnnotation("Web Knowledge"),
+      accountType: "automation" as const,
+      status: "active" as const,
+      rating: 5,
+    },
+  ];
+  const accounts = [account("bot-account", "bot-profile", "Web Knowledge")];
+  const result = cleanAccounts(s, accounts, annotations, []);
+  assert.equal(result.snapshot.curators[0].directory, "archived");
+  assert.deepEqual(result.snapshot.activities, s.activities);
+  assert.deepEqual(
+    cleanAccounts(result.snapshot, accounts, annotations, []).snapshot,
+    result.snapshot,
+  );
+  assert.equal(
+    buildAnalytics(
+      result.snapshot,
+      0,
+      defaultAnalyticsFilters,
+      Date.parse(s.fetchedAt!),
+    ).rows.length,
+    0,
+  );
+  assert.equal(
+    buildAnalytics(
+      result.snapshot,
+      0,
+      { ...defaultAnalyticsFilters, population: "all" },
+      Date.parse(s.fetchedAt!),
+    ).rows.length,
+    1,
+  );
+  assert.equal(s.curators[0].directory, undefined);
 });
 
 test("an exact profile-only alias is archived while shared-profile accounts remain separate", () => {

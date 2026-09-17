@@ -14,7 +14,13 @@ import {
   X,
 } from "lucide-react";
 import type { Activity, Annotation, Curator, Snapshot } from "../shared/model";
-import { csvCell, INTERNAL_ROLES, STATUS, TIERS } from "../shared/model";
+import {
+  csvCell,
+  displayedTier,
+  INTERNAL_ROLES,
+  STATUS,
+  TIERS,
+} from "../shared/model";
 import {
   curatorContextIndex,
   emptyDirectoryFilters,
@@ -30,7 +36,13 @@ import {
   TopicTag,
 } from "./CuratorContext";
 import TraceDialog from "./TraceDialog";
-import { ActivityRibbon, DirectoryPulse } from "./ContributionStory";
+import { ActivityRibbon } from "./ContributionStory";
+import {
+  activityStatus,
+  followerCount,
+  snapshotTime,
+} from "../shared/analytics";
+import { indexActivity } from "../shared/trace";
 import { inPeriod, type ActivityPeriod } from "../shared/contribution-story";
 
 export default function CuratorDirectory({
@@ -40,7 +52,7 @@ export default function CuratorDirectory({
   editor,
   initialSkill = "",
   initialSpace = "",
-  days = 30,
+  days = 90,
   onOpen,
 }: {
   snapshot: Snapshot;
@@ -54,24 +66,40 @@ export default function CuratorDirectory({
 }) {
   const [filters, setFilters] = useState<DirectoryFilters>({
     ...emptyDirectoryFilters,
+    activity: "observed",
     skill: initialSkill,
     space: initialSpace,
   });
-  const [period, setPeriod] = useState<ActivityPeriod|null>(null);
-  useEffect(()=>{setFilters(f=>({...f,space:initialSpace}));setPeriod(null);},[initialSpace]);
-  useEffect(()=>{setFilters(f=>({...f,skill:initialSkill}));},[initialSkill]);
-  useEffect(()=>setPeriod(null),[days]);
-  const focusedEvents = useMemo(()=>period?events.filter(e=>inPeriod(e,period)):events,[events,period]);
-  const [showFilters, setShowFilters] = useState(false),
+  const [period, setPeriod] = useState<ActivityPeriod | null>(null);
+  useEffect(() => {
+    setFilters((f) => ({ ...f, space: initialSpace }));
+    setPeriod(null);
+  }, [initialSpace]);
+  useEffect(() => {
+    setFilters((f) => ({ ...f, skill: initialSkill }));
+  }, [initialSkill]);
+  useEffect(() => setPeriod(null), [days]);
+  const focusedEvents = useMemo(
+    () => (period ? events.filter((e) => inPeriod(e, period)) : events),
+    [events, period],
+  );
+  const [showFilters, setShowFilters] = useState(true),
     [layout, setLayout] = useState("cards"),
     [page, setPage] = useState(0),
-    [sort, setSort] = useState("contributions");
+    [sort, setSort] = useState("recent");
   const [compare, setCompare] = useState<string[]>([]),
     [comparing, setComparing] = useState(false);
   const index = useMemo(
     () => curatorContextIndex(snapshot, focusedEvents),
     [snapshot, focusedEvents],
   );
+  const allActivity = useMemo(() => indexActivity(snapshot), [snapshot]);
+  const statusFor = (c: Curator) =>
+    activityStatus(
+      c,
+      c.accountIds.flatMap((id) => allActivity.get(id) ?? []),
+      snapshot,
+    );
   const byAnnotation = useMemo(
     () => new Map((editor ? annotations : []).map((a) => [a.curatorId, a])),
     [annotations, editor],
@@ -96,8 +124,9 @@ export default function CuratorDirectory({
   );
   const rows = useMemo(
     () =>
-      filterCurators(snapshot, index, filters, annotations, editor).filter(c=>!period||index.get(c.id)!.events.length>0).sort(
-        (a, b) => {
+      filterCurators(snapshot, index, filters, annotations, editor)
+        .filter((c) => !period || index.get(c.id)!.events.length > 0)
+        .sort((a, b) => {
           const aa = index.get(a.id)!,
             bb = index.get(b.id)!;
           return (
@@ -109,8 +138,7 @@ export default function CuratorDirectory({
             a.name.localeCompare(b.name) ||
             a.id.localeCompare(b.id)
           );
-        },
-      ),
+        }),
     [snapshot, index, filters, annotations, editor, sort, period],
   );
   useEffect(() => setPage(0), [filters, sort, period]);
@@ -156,6 +184,8 @@ export default function CuratorDirectory({
       "LinkedIn",
       "Observed actions",
       "Last observed",
+      "Automatic activity status",
+      "X followers (historical)",
       ...(editor
         ? [
             "Classification",
@@ -184,10 +214,12 @@ export default function CuratorDirectory({
           ),
           context.events.length,
           context.last,
+          statusFor(c),
+          followerCount(c),
           ...(editor
             ? [
                 a?.status ?? "new",
-                a?.tier ?? "",
+                displayedTier(a),
                 a?.internalRole ?? "",
                 a?.rating ?? 0,
                 a?.legacyBadge ?? "",
@@ -229,7 +261,6 @@ export default function CuratorDirectory({
   );
   return (
     <div className="workspace-body people-directory">
-      {(filters.directory??"listed")==="listed" && <DirectoryPulse snapshot={snapshot} events={events} days={days} selected={period} onSelect={setPeriod}/>}
       <div className="people-toolbar">
         <label className="field-search">
           <Search size={16} />
@@ -277,15 +308,26 @@ export default function CuratorDirectory({
           </button>
         </div>
       </div>
-      {snapshot.curators.some(c => c.directory) && (
+      {snapshot.curators.some((c) => c.directory) && (
         <div className="directory-scope">
           {filterSelect("directory", "Directory records", [
-            ["listed", `Curator directory (${snapshot.curators.filter(c => c.directory === "listed").length})`],
-            ["review", `Needs review (${snapshot.curators.filter(c => c.directory === "review").length})`],
-            ["archived", `Archived records (${snapshot.curators.filter(c => c.directory === "archived").length})`],
+            [
+              "listed",
+              `Curator directory (${snapshot.curators.filter((c) => c.directory === "listed").length})`,
+            ],
+            [
+              "review",
+              `Needs review (${snapshot.curators.filter((c) => c.directory === "review").length})`,
+            ],
+            [
+              "archived",
+              `Archived records (${snapshot.curators.filter((c) => c.directory === "archived").length})`,
+            ],
             ["all", `All source records (${snapshot.curators.length})`],
           ])}
-          <p title="Records outside the directory remain available for investigation. Directory inclusion does not verify a human identity.">Explore people, then follow their contributions.</p>
+          <p title="Records outside the directory remain available for investigation. Directory inclusion does not verify a human identity.">
+            Explore people, then follow their contributions.
+          </p>
         </div>
       )}
       {showFilters && (
@@ -304,7 +346,7 @@ export default function CuratorDirectory({
           ])}
           {filterSelect("activity", "Filter curator activity", [
             ["all", "All curators"],
-            ["observed", "Observed activity"],
+            ["observed", "Recent contributions"],
             ["unresolved", "Unresolved identity"],
           ])}
           {filterSelect("social", "Linked profile", [
@@ -312,6 +354,20 @@ export default function CuratorDirectory({
             ["x", "X"],
             ["github", "GitHub"],
             ["linkedin", "LinkedIn"],
+          ])}
+          {filterSelect("activityStatus", "Automatic activity status", [
+            ["", "Every activity status"],
+            ["active", "Active · last 30 days"],
+            ["inactive", "Inactive · no recent observations"],
+            ["unknown", "Unknown · insufficient history"],
+          ])}
+          {filterSelect("followers", "X followers · historical", [
+            ["", "Any follower count"],
+            ["100", "100+ followers"],
+            ["1000", "1,000+ followers"],
+            ["10000", "10,000+ followers"],
+            ["100000", "100,000+ followers"],
+            ["unknown", "Not available"],
           ])}
           {editor && (
             <>
@@ -376,8 +432,14 @@ export default function CuratorDirectory({
       )}
       <div className="people-caption">
         <span>
-          <b>{rows.length.toLocaleString()}</b> {filters.directory === "listed" ? "directory records" : "source records"} <i />
-          {filters.directory === "listed" ? "People behind the knowledge" : "Preserved for review"}
+          <b>{rows.length.toLocaleString()}</b>{" "}
+          {filters.directory === "listed"
+            ? "directory records"
+            : "source records"}{" "}
+          <i />
+          {filters.directory === "listed"
+            ? "People behind the knowledge"
+            : "Preserved for review"}
         </span>
         <label>
           Sort by{" "}
@@ -386,7 +448,7 @@ export default function CuratorDirectory({
             value={sort}
             onChange={(e) => setSort(e.target.value)}
           >
-            <option value="recent">Recent contribution</option>
+            <option value="recent">Recent contributions</option>
             <option value="contributions">Contributions in window</option>
             <option value="name">Name</option>
           </select>
@@ -463,14 +525,41 @@ export default function CuratorDirectory({
                   <RatingStars rating={a?.rating ?? 0} />
                 </div>
               )}
+              <div className="person-status-line">
+                <span
+                  className={`auto-status is-${statusFor(c)}`}
+                  title="Automatic: a recorded contribution in the last 30 days is Active. Older activity with a fresh source is Inactive; missing or stale data is Unknown. This is separate from private risk assessments."
+                >
+                  {statusFor(c) === "active"
+                    ? "Active"
+                    : statusFor(c) === "inactive"
+                      ? "Inactive"
+                      : "Activity unknown"}
+                  <small>auto</small>
+                </span>
+                <span
+                  className="follower-count"
+                  title="X follower count imported from the original Atlas; not refreshed from X."
+                >
+                  {followerCount(c) === null
+                    ? "X followers unavailable"
+                    : `${followerCount(c)!.toLocaleString()} X followers`}
+                  <small>historical</small>
+                </span>
+              </div>
               <div className="person-activity">
                 <span>
                   <i className={context.events.length ? "has-events" : ""} />
                   {context.events.length.toLocaleString()} actions{" "}
                   <small>in window</small>
                 </span>
-                <span>{ago(context.last)}</span>
-                <ActivityRibbon events={context.events} days={days} compact/>
+                <span>Last contribution {ago(context.last)}</span>
+                <ActivityRibbon
+                  events={context.events}
+                  days={days}
+                  asOf={snapshotTime(snapshot)}
+                  compact
+                />
               </div>
               <div className="person-footer">
                 <SocialLinks curator={c} compact />

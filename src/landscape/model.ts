@@ -90,6 +90,7 @@ export function buildLandscape(
     ["governance-vote", "Governance votes", "#638d83"],
     ["entity-vote", "Entity votes", "#758aa8"],
     ["comment", "Comments", "#ad7a87"],
+    ["debate", "Debates", "#a33b61"],
     ["ranking", "Rankings", "#829088"],
   ];
   const definitions =

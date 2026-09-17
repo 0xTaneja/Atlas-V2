@@ -14,13 +14,14 @@ const eventSchema = z
       "governance-vote",
       "entity-vote",
       "comment",
+      "debate",
       "ranking",
     ]),
     spaceIds: z.array(id).max(100).optional(),
     entityIds: z.array(id).max(500).optional(),
     observedKinds: z
-      .array(z.enum(["comment", "ranking"]))
-      .max(2)
+      .array(z.enum(["comment", "ranking", "debate"]))
+      .max(3)
       .optional(),
     occurredAt: timestamp,
     title: z.string().max(10000),
@@ -80,10 +81,20 @@ export const traceReviewSchema = z
       z.literal(7),
       z.literal(30),
       z.literal(90),
+      z.literal(180),
       z.literal(365),
     ]),
     scope: id,
     snapshotAt: timestamp.nullable(),
+    workflow: z
+      .object({
+        owner: z.string().max(120),
+        priority: z.enum(["normal", "high", "urgent"]),
+        dueAt: timestamp.nullable(),
+        reason: z.string().max(1000),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
   .superRefine((r, ctx) => {
@@ -116,6 +127,8 @@ export const reviewSchema = z
       "core-devs",
       "content-editors",
       "content-devs",
+      "s1-curator",
+      "debater",
     ]),
     rating: z.number().int().min(0).max(5),
     notes: z.string().max(20000),
@@ -135,11 +148,6 @@ export const reviewSchema = z
         code: "custom",
         message:
           "A confirmed Sybil classification needs confirmed risk and an evidence note.",
-      });
-    if (v.tier && !["active", "inactive"].includes(v.status))
-      ctx.addIssue({
-        code: "custom",
-        message: "Choose Active or Inactive before assigning a curator tier.",
       });
     if (
       v.review?.state === "completed" &&

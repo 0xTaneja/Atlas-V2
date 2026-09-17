@@ -26,7 +26,7 @@ import {
   traceReviewSchema,
   resolveReviewEvidence,
 } from "../shared/review-schema";
-import { csvCell, type Snapshot } from "../shared/model";
+import { csvCell, tierForRating, type Snapshot } from "../shared/model";
 import { addProfileContext } from "./profile-context";
 import { authConfig, createPrivyLogin } from "./privy";
 
@@ -172,6 +172,7 @@ app.put("/api/reviews/:id", requireOrigin, requireEditor, async (req, res) => {
         {
           ...previous,
           ...fields,
+          tier: tierForRating(fields.rating),
           curatorId: id,
           conflicts: resolveConflicts ? [] : previous.conflicts,
         },

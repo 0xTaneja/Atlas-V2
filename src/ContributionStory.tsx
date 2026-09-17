@@ -3,7 +3,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
-  GitBranch,
   Layers3,
   X,
 } from "lucide-react";
@@ -16,7 +15,8 @@ import {
   uniqueActivity,
   type ActivityPeriod,
 } from "../shared/contribution-story";
-import { Avatar, ago, eventIcon } from "./DataViews";
+import { ago, eventIcon } from "./DataViews";
+import { snapshotTime } from "../shared/analytics";
 
 export function ActivityRibbon({
   events,
@@ -24,16 +24,18 @@ export function ActivityRibbon({
   selected,
   onSelect,
   compact = false,
+  asOf = Date.now(),
 }: {
   events: Activity[];
   days: number;
   selected?: ActivityPeriod | null;
   onSelect?: (period: ActivityPeriod | null) => void;
   compact?: boolean;
+  asOf?: number;
 }) {
   const periods = useMemo(
-    () => activityPeriods(events, days, Date.now(), compact ? 18 : 36),
-    [events, days, compact],
+    () => activityPeriods(events, days, asOf, compact ? 18 : 36),
+    [events, days, compact, asOf],
   );
   const [hover, setHover] = useState<ActivityPeriod | null>(null);
   const max = Math.max(1, ...periods.map((p) => p.events.length));
@@ -166,12 +168,12 @@ export function DirectoryPulse({
           <i /> COMMUNITY PULSE
         </span>
         <h3>
-          People. Knowledge.
+          Contributions,
           <br />
-          <em>Progress you can explore.</em>
+          <em>in context.</em>
         </h3>
         <p>
-          <b>{people}</b> directory records with activity ·{" "}
+          <b>{people}</b> contributing records ·{" "}
           <b>{observed.length.toLocaleString()}</b> recorded actions
         </p>
         <span className="pulse-freshness">
@@ -182,6 +184,7 @@ export function DirectoryPulse({
       <ActivityRibbon
         events={observed}
         days={days}
+        asOf={snapshotTime(snapshot)}
         selected={selected}
         onSelect={onSelect}
       />
@@ -199,8 +202,6 @@ export default function ContributionStory({
   onScope,
   onSource,
   onActivity,
-  onGraph,
-  onCurator,
 }: {
   curator: Curator;
   snapshot: Snapshot;
@@ -211,8 +212,6 @@ export default function ContributionStory({
   onScope: (id: string) => void;
   onSource: (e: Activity) => void;
   onActivity: () => void;
-  onGraph: () => void;
-  onCurator: (id: string) => void;
 }) {
   const [selected, setSelected] = useState<ActivityPeriod | null>(null);
   const [limit, setLimit] = useState(5);
@@ -225,37 +224,6 @@ export default function ContributionStory({
       .filter((e) => Number.isFinite(Date.parse(e.occurredAt)))
       .map((e) => e.occurredAt.slice(0, 10)),
   ).size;
-  const shared = useMemo(() => {
-    const spaceIds = new Set(
-      snapshot.memberships
-        .filter((m) => curator.accountIds.includes(m.accountId))
-        .map((m) => m.spaceId),
-    );
-    const byAccount = new Map<string, Set<string>>();
-    for (const m of snapshot.memberships)
-      if (spaceIds.has(m.spaceId)) {
-        const ids = byAccount.get(m.accountId) ?? new Set<string>();
-        ids.add(m.spaceId);
-        byAccount.set(m.accountId, ids);
-      }
-    return snapshot.curators
-      .filter(
-        (c) => c.id !== curator.id && (c.directory ?? "listed") === "listed",
-      )
-      .map((c) => ({
-        curator: c,
-        spaces: new Set(
-          c.accountIds.flatMap((id) => [...(byAccount.get(id) ?? [])]),
-        ),
-      }))
-      .filter((c) => c.spaces.size)
-      .sort(
-        (a, b) =>
-          b.spaces.size - a.spaces.size ||
-          a.curator.name.localeCompare(b.curator.name),
-      )
-      .slice(0, 4);
-  }, [snapshot, curator]);
   const topGroups = [...groups]
     .sort((a, b) => b.events.length - a.events.length)
     .slice(0, 6);
@@ -278,6 +246,7 @@ export default function ContributionStory({
         <ActivityRibbon
           events={observed}
           days={days}
+          asOf={snapshotTime(snapshot)}
           selected={selected}
           onSelect={(p) => {
             setSelected(p);
@@ -399,8 +368,8 @@ export default function ContributionStory({
               </p>
             )}
             {groups.length > topGroups.length && (
-              <button className="story-text-link" onClick={onGraph}>
-                Explore all {groups.length} spaces <ArrowRight size={13} />
+              <button className="story-text-link" onClick={onActivity}>
+                Explore all contribution records <ArrowRight size={13} />
               </button>
             )}
             {scope !== "all" && (
@@ -411,40 +380,6 @@ export default function ContributionStory({
                 Clear space focus <X size={12} />
               </button>
             )}
-          </section>
-          <section className="story-peers">
-            <div className="story-section-heading">
-              <div>
-                <span className="product-eyebrow">FOLLOW THE CONNECTIONS</span>
-                <h3>Shared spaces</h3>
-              </div>
-              <GitBranch size={17} />
-            </div>
-            {shared.map((p) => (
-              <button
-                key={p.curator.id}
-                className="story-peer"
-                onClick={() => onCurator(p.curator.id)}
-              >
-                <Avatar curator={p.curator} />
-                <span>
-                  <strong>{p.curator.name}</strong>
-                  <small>
-                    {p.spaces.size} shared{" "}
-                    {p.spaces.size === 1 ? "space" : "spaces"}
-                  </small>
-                </span>
-                <ArrowUpRight size={13} />
-              </button>
-            ))}
-            {!shared.length && (
-              <p className="story-note">
-                No shared memberships are established for this record.
-              </p>
-            )}
-            <button className="story-text-link" onClick={onGraph}>
-              Open relationship graph <ArrowRight size={14} />
-            </button>
           </section>
         </div>
       </div>

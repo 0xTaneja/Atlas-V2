@@ -4,12 +4,19 @@ export type ActivityKind =
   | "governance-vote"
   | "entity-vote"
   | "comment"
+  | "debate"
   | "ranking";
 export type Classification =
   "new" | "active" | "inactive" | "duplicate" | "sybil" | "dormant-sybil";
 export type Tier = "" | "platinum" | "gold" | "silver" | "copper";
 export type InternalRole =
-  "" | "core-team" | "core-devs" | "content-editors" | "content-devs";
+  | ""
+  | "core-team"
+  | "core-devs"
+  | "content-editors"
+  | "content-devs"
+  | "s1-curator"
+  | "debater";
 export interface Curator {
   id: string;
   accountIds: string[];
@@ -65,7 +72,7 @@ export interface Activity {
   kind: ActivityKind;
   spaceIds?: string[];
   entityIds?: string[];
-  observedKinds?: ("comment" | "ranking")[];
+  observedKinds?: ("comment" | "ranking" | "debate")[];
   occurredAt: string;
   title: string;
   sourceId: string;
@@ -126,6 +133,12 @@ export interface ReviewRecord {
   windowDays: number;
   scope: string;
   snapshotAt: string | null;
+  workflow?: {
+    owner: string;
+    priority: "normal" | "high" | "urgent";
+    dueAt: string | null;
+    reason: string;
+  };
 }
 export interface Snapshot {
   version: 2;
@@ -167,11 +180,35 @@ export const TIERS = {
   copper: "#b87333",
 };
 export const INTERNAL_ROLES = {
+  "s1-curator": { label: "S1 Curator", color: "#286e72" },
+  debater: { label: "Debater", color: "#8062a3" },
   "core-team": { label: "Geo Core Team", color: "#00167a" },
   "core-devs": { label: "Geo Core Devs", color: "#1f48ff" },
   "content-editors": { label: "Geo Content Editors", color: "#7a0046" },
   "content-devs": { label: "Geo Content Devs", color: "#561269" },
 };
+/** New review saves use one rating scale. Legacy backup values remain intact until edited. */
+export function tierForRating(rating: number): Tier {
+  return rating >= 5
+    ? "platinum"
+    : rating >= 4
+      ? "gold"
+      : rating >= 3
+        ? "silver"
+        : rating >= 1
+          ? "copper"
+          : "";
+}
+export function ratingForTier(tier: Tier): number {
+  return { "": 0, copper: 2, silver: 3, gold: 4, platinum: 5 }[tier];
+}
+export function displayedTier(
+  annotation?: Pick<Annotation, "tier" | "rating">,
+): Tier {
+  return annotation?.rating
+    ? tierForRating(annotation.rating)
+    : (annotation?.tier ?? "");
+}
 export function blankAnnotation(curatorId: string): Annotation {
   return {
     curatorId,

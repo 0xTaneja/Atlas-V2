@@ -7,7 +7,7 @@ import {
   Star,
 } from "lucide-react";
 import type { Activity, Annotation, Curator, Snapshot } from "../shared/model";
-import { INTERNAL_ROLES, STATUS, TIERS } from "../shared/model";
+import { displayedTier, INTERNAL_ROLES, STATUS, TIERS } from "../shared/model";
 import { TOPICS } from "../shared/curator-context";
 import { geoSpaceUrl } from "../shared/spaces";
 import { Avatar, ago } from "./DataViews";
@@ -104,6 +104,7 @@ export function ReviewBadges({
   showRole?: boolean;
 }) {
   if (!annotation) return null;
+  const tier = displayedTier(annotation);
   return (
     <div className="review-badges">
       <span
@@ -113,13 +114,13 @@ export function ReviewBadges({
         <i />
         {STATUS[annotation.status].label}
       </span>
-      {annotation.tier && (
+      {tier && (
         <span
           className="review-badge"
-          style={{ "--mark": TIERS[annotation.tier] } as CSSProperties}
+          style={{ "--mark": TIERS[tier] } as CSSProperties}
         >
           <i />
-          {annotation.tier[0].toUpperCase() + annotation.tier.slice(1)}
+          {tier[0].toUpperCase() + tier.slice(1)}
         </span>
       )}
       {showRole && annotation.internalRole && (
@@ -227,7 +228,10 @@ export default function CuratorContext({
     ).values(),
   ].filter(Boolean);
   return (
-    <aside className={`curator-context ${compact ? "context-compact" : ""}`} aria-label="Curator profile details">
+    <aside
+      className={`curator-context ${compact ? "context-compact" : ""}`}
+      aria-label="Curator profile details"
+    >
       <div className="context-cover" aria-hidden="true">
         <span />
         <i />

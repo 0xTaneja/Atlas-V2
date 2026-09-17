@@ -13,7 +13,7 @@ import {
   List,
   Loader2,
   LockKeyhole,
-  Network,
+  Milestone,
   PanelLeft,
   Pin,
   Plus,
@@ -36,7 +36,11 @@ import {
   ProposalDetail,
   ReviewDirectory,
 } from "./DataViews";
-import CommunityNetwork from "./CommunityNetwork";
+import ActivityWorkspace, {
+  CuratorMilestones,
+  type AnalyticsView,
+} from "./ActivityWorkspace";
+import { activityStatus, snapshotTime, validEvents } from "../shared/analytics";
 import CuratorDirectory from "./CuratorDirectory";
 import ContributionStory from "./ContributionStory";
 import CuratorContext, {
@@ -62,6 +66,7 @@ import {
 } from "../shared/trace";
 import {
   blankAnnotation,
+  tierForRating,
   STATUS,
   type Activity,
   type Annotation,
@@ -70,15 +75,20 @@ import {
   type Session,
   type Snapshot,
 } from "../shared/model";
-import { geoSpaceUrl } from "../shared/spaces";
+import { geoSpaceUrl, geoProposalUrl } from "../shared/spaces";
 
 type View =
-  "trace" | "curators" | "spaces" | "proposals" | "activity" | "reports";
+  "trace" | "curators" | "spaces" | "proposals" | "reports" | AnalyticsView;
 type Detail = { type: "profile" | "space" | "proposal"; id: string } | null;
 const caseCode = (c: Curator) => `AT–${c.id.slice(-8).toUpperCase()}`;
 const viewTitle: Record<View, string> = {
   trace: "Curator reviews",
-  curators: "Curators",
+  curators: "People",
+  changes: "What changed?",
+  retention: "Contribution retention",
+  governance: "Governance",
+  health: "Space health",
+  milestones: "Curator milestones",
   spaces: "Spaces",
   proposals: "Proposals",
   activity: "Activity",
@@ -102,15 +112,17 @@ export default function App() {
   const [directorySpace, setDirectorySpace] = useState("");
   const [directoryRequest, setDirectoryRequest] = useState(0);
   const [view, setView] = useState<View>(() =>
-      window.location.hash.startsWith("#curator/") ? "trace" : "curators",
+      window.location.hash.startsWith("#curator/") ? "trace" : "activity",
     ),
     [queueOpen, setQueueOpen] = useState(() => window.innerWidth > 900),
     [queueFilter, setQueueFilter] = useState("open"),
     [queueQuery, setQueueQuery] = useState(""),
     [queueLimit, setQueueLimit] = useState(60);
-  const [days, setDays] = useState(30),
+  const [days, setDays] = useState(90),
     [scope, setScope] = useState("all"),
-    [mode, setMode] = useState<"overview" | "trace" | "activity">("overview");
+    [mode, setMode] = useState<"overview" | "milestones" | "activity">(
+      "overview",
+    );
   const [source, setSource] = useState<{
       event: Activity;
       citation?: ReviewCitation;
@@ -126,6 +138,10 @@ export default function App() {
     [search, setSearch] = useState(""),
     [toast, setToast] = useState("");
   const sessionRef = useRef(session);
+  const profileCanvas = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    profileCanvas.current?.scrollTo({ top: 0 });
+  }, [mode, selected]);
   sessionRef.current = session;
   const editor = session.role === "editor";
   useEffect(() => {
@@ -210,10 +226,14 @@ export default function App() {
   );
   const recent = useMemo(
     () =>
-      snapshot?.activities.filter(
-        (e) =>
-          !days || Date.parse(e.occurredAt) >= Date.now() - days * 86400000,
-      ) ?? [],
+      snapshot
+        ? validEvents(snapshot.activities, snapshotTime(snapshot)).filter(
+            (e) =>
+              !days ||
+              Date.parse(e.occurredAt) >
+                snapshotTime(snapshot) - days * 86400000,
+          )
+        : [],
     [snapshot, days],
   );
   const observedCounts = useMemo(
@@ -221,7 +241,12 @@ export default function App() {
       new Map(
         (snapshot?.curators ?? []).map((c) => [
           c.id,
-          curatorActivity(c, activityIndex, days).length,
+          curatorActivity(
+            c,
+            activityIndex,
+            days,
+            snapshot ? snapshotTime(snapshot) : Date.now(),
+          ).length,
         ]),
       ),
     [snapshot, activityIndex, days],
@@ -251,25 +276,38 @@ export default function App() {
       }),
     [snapshot, editor, annotationById, observedCounts],
   );
+  const queueCandidates = useMemo(
+    () =>
+      ordered.filter((c) =>
+        editor
+          ? c.directory !== "archived"
+          : (c.directory ?? "listed") === "listed",
+      ),
+    [ordered, editor],
+  );
   const queue = useMemo(
     () =>
-      ordered.filter(
+      queueCandidates.filter(
         (c) =>
-          (editor || (c.directory ?? "listed") === "listed") &&
           (!editor ||
             (annotationById.get(c.id)?.review?.state === "completed") ===
               (queueFilter === "completed")) &&
           matchesCurator(c, queueQuery),
       ),
-    [ordered, editor, annotationById, queueFilter, queueQuery],
+    [queueCandidates, editor, annotationById, queueFilter, queueQuery],
   );
   const completedCount = annotations.filter(
-    (a) => a.review?.state === "completed" && byId.has(a.curatorId),
+    (a) =>
+      a.review?.state === "completed" &&
+      queueCandidates.some((c) => c.id === a.curatorId),
   ).length;
   const curator = byId.get(selected);
   const localEvents = useMemo(
-    () => (curator ? curatorActivity(curator, activityIndex, days) : []),
-    [curator, activityIndex, days],
+    () =>
+      curator && snapshot
+        ? curatorActivity(curator, activityIndex, days, snapshotTime(snapshot))
+        : [],
+    [curator, snapshot, activityIndex, days],
   );
   const groups = useMemo(
     () =>
@@ -352,14 +390,23 @@ export default function App() {
       const directory = window.location.hash.slice(1);
       if (
         !directory ||
-        ["curators", "spaces", "proposals", "activity", "reports"].includes(
-          directory,
-        )
+        [
+          "curators",
+          "spaces",
+          "proposals",
+          "activity",
+          "reports",
+          "changes",
+          "retention",
+          "governance",
+          "health",
+          "milestones",
+        ].includes(directory)
       ) {
         setView(
           directory === "reports" && sessionRef.current.role !== "editor"
             ? "curators"
-            : ((directory || "curators") as View),
+            : ((directory || "activity") as View),
         );
         setSource(null);
         setDetail(null);
@@ -485,7 +532,7 @@ export default function App() {
         snapshotAt: snapshot?.fetchedAt ?? null,
       },
     });
-    setToast("Source attached to your unsaved review.");
+    setToast("Source added. Save the assessment to keep it with your review.");
   };
   const saved = (a: Annotation) => {
     if (sessionRef.current.role !== "editor") return;
@@ -524,7 +571,10 @@ export default function App() {
     } else if (id !== "unattributed") openDetail("space", id);
   };
   const navigate = (v: View) => {
-    if (v === "curators") { setDirectorySkill(""); setDirectorySpace(""); }
+    if (v === "curators") {
+      setDirectorySkill("");
+      setDirectorySpace("");
+    }
     setView(v);
     if (v !== "trace" && window.location.hash !== `#${v}`)
       window.history.pushState(null, "", `#${v}`);
@@ -595,7 +645,7 @@ export default function App() {
           >
             <PanelLeft size={17} />
           </button>
-          <button className="wordmark" onClick={() => navigate("curators")}>
+          <button className="wordmark" onClick={() => navigate("activity")}>
             atlas <small>Curator intelligence</small>
           </button>
         </div>
@@ -652,7 +702,7 @@ export default function App() {
         )}
         <aside className="review-queue" aria-label="Curator queue">
           <div className="queue-heading">
-            <h1>{editor ? "Reviews" : "Curators"}</h1>
+            <h1>{editor ? "Reviews" : "People"}</h1>
             <IconButton
               label="About the review workspace"
               onClick={() => setCoverage(true)}
@@ -666,7 +716,7 @@ export default function App() {
                 className={queueFilter === "open" ? "active" : ""}
                 onClick={() => setQueueFilter("open")}
               >
-                Open <span>{snapshot.curators.length - completedCount}</span>
+                Open <span>{queueCandidates.length - completedCount}</span>
               </button>
               <button
                 className={queueFilter === "completed" ? "active" : ""}
@@ -679,7 +729,8 @@ export default function App() {
             <p className="queue-description">
               People behind the knowledge.
               <br />
-              {snapshot.curators.length.toLocaleString()} source records.
+              {queueCandidates.length.toLocaleString()}{" "}
+              {editor ? "review records" : "directory records"}.
             </p>
           )}
           <label className="queue-search">
@@ -757,10 +808,12 @@ export default function App() {
           <nav className="queue-nav" aria-label="Main navigation">
             {(
               [
-                ["curators", Users, "Curators"],
-                ["spaces", Layers3, "Spaces"],
-                ["proposals", FileText, "Proposals"],
                 ["activity", List, "Activity"],
+                ["curators", Users, "People"],
+                ["changes", Compass, "What changed?"],
+                ["retention", Clock3, "Retention"],
+                ["governance", FileText, "Governance"],
+                ["spaces", Layers3, "Spaces"],
                 ...(editor
                   ? [["reports", ShieldCheck, "Team assessments"]]
                   : []),
@@ -777,15 +830,30 @@ export default function App() {
               </button>
             ))}
           </nav>
-          {view !== "trace" && <div className="workspace-discover">
-            <span className="small-label">Explore a space</span>
-            {snapshot.spaces.filter(s=>s.kind==="canonical").slice(0,6).map(space=><button key={space.id}
-              className={directorySpace===space.id?"active":""}
-              onClick={()=>{navigate("curators");setDirectorySpace(space.id);setDirectoryRequest(n=>n+1);}}>
-              <i style={{background:space.color}}/><span>{space.name}</span><ChevronRight size={12}/>
-            </button>)}
-            <p>Follow the people and their work across Geo.</p>
-          </div>}
+          {view !== "trace" && (
+            <div className="workspace-discover">
+              <span className="small-label">Explore a space</span>
+              {snapshot.spaces
+                .filter((s) => s.kind === "canonical")
+                .slice(0, 6)
+                .map((space) => (
+                  <button
+                    key={space.id}
+                    className={directorySpace === space.id ? "active" : ""}
+                    onClick={() => {
+                      navigate("curators");
+                      setDirectorySpace(space.id);
+                      setDirectoryRequest((n) => n + 1);
+                    }}
+                  >
+                    <i style={{ background: space.color }} />
+                    <span>{space.name}</span>
+                    <ChevronRight size={12} />
+                  </button>
+                ))}
+              <p>Follow the people and their work across Geo.</p>
+            </div>
+          )}
           <div className="queue-bottom">
             <span className="small-label">Geo community workspace</span>
             <p>
@@ -856,53 +924,97 @@ export default function App() {
             className={`case-heading ${view === "trace" ? "is-profile" : ""}`}
           >
             <div className="profile-heading-main">
-              {view === "trace" && curator && <button className="profile-avatar-open" aria-label="Open full curator profile" title="Open full curator profile" onClick={()=>setDetail({type:"profile",id:curator.id})}><Avatar curator={curator} large/></button>}
-              <div>
-              <div className="case-kicker">
-                {view === "trace" && curator ? (
-                  <>
-                    <button onClick={() => navigate("curators")}>
-                      Curators
-                    </button>
-                    <span>/</span>
-                    <span>
-                      {editor
-                        ? reviewReason(currentAnnotation)
-                        : "Profile & contributions"}
-                    </span>
-                    {editor && (
-                      <span className="case-state">
-                        {currentAnnotation?.review?.state === "completed"
-                          ? "Completed"
-                          : currentAnnotation?.review?.state === "follow-up"
-                            ? "Follow-up"
-                            : "Open review"}
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <span>Atlas / {viewTitle[view]}</span>
-                )}
-              </div>
-              <h2>
-                {view === "trace"
-                  ? (curator?.name ?? "Curator trace")
-                  : viewTitle[view]}
-              </h2>
-              <p>
-                {view === "trace"
-                  ? (curator?.profileContext?.topic ??
-                    "Explore contributions, memberships, and shared interests.")
-                  : view === "reports"
-                    ? "Preserved classifications, evidence, and review history."
-                    : "Explore the people and contributions shaping Geo."}
-              </p>
-              {view === "trace" && curator?.directory && curator.directory !== "listed" && (
-                <p>
-                  {curator.directory === "archived" ? "Archived record" : "Outside the main directory"} · Preserved for review.
-                  {curator.duplicateOf && <button className="text-button" onClick={() => openCurator(curator.duplicateOf!)}> Open linked profile</button>}
-                </p>
+              {view === "trace" && curator && (
+                <button
+                  className="profile-avatar-open"
+                  aria-label="Open full curator profile"
+                  title="Open full curator profile"
+                  onClick={() => setDetail({ type: "profile", id: curator.id })}
+                >
+                  <Avatar curator={curator} large />
+                </button>
               )}
+              <div>
+                <div className="case-kicker">
+                  {view === "trace" && curator ? (
+                    <>
+                      <button onClick={() => navigate("curators")}>
+                        People
+                      </button>
+                      <span>/</span>
+                      <span>
+                        {editor
+                          ? reviewReason(currentAnnotation)
+                          : "Profile & contributions"}
+                      </span>
+                      {editor && (
+                        <span className="case-state">
+                          {currentAnnotation?.review?.state === "completed"
+                            ? "Completed"
+                            : currentAnnotation?.review?.state === "follow-up"
+                              ? "Follow-up"
+                              : "Open review"}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span>Atlas / {viewTitle[view]}</span>
+                  )}
+                </div>
+                <h2>
+                  {view === "trace"
+                    ? (curator?.name ?? "Curator trace")
+                    : viewTitle[view]}
+                </h2>
+                <p>
+                  {view === "trace"
+                    ? (curator?.profileContext?.topic ??
+                      "Explore contributions, memberships, and shared interests.")
+                    : view === "reports"
+                      ? "Preserved classifications, evidence, and review history."
+                      : "Explore the people and contributions shaping Geo."}
+                </p>
+                {view === "trace" && curator && (
+                  <span
+                    className={`auto-status is-${activityStatus(
+                      curator,
+                      curator.accountIds.flatMap(
+                        (id) => activityIndex.get(id) ?? [],
+                      ),
+                      snapshot,
+                    )}`}
+                    title="Automatic 30-day observation rule; independent of private risk assessments."
+                  >
+                    Activity:{" "}
+                    {activityStatus(
+                      curator,
+                      curator.accountIds.flatMap(
+                        (id) => activityIndex.get(id) ?? [],
+                      ),
+                      snapshot,
+                    )}{" "}
+                    <small>auto · 30 days</small>
+                  </span>
+                )}
+                {view === "trace" &&
+                  curator?.directory &&
+                  curator.directory !== "listed" && (
+                    <p>
+                      {curator.directory === "archived"
+                        ? "Archived record"
+                        : "Outside the main directory"}{" "}
+                      · Preserved for review.
+                      {curator.duplicateOf && (
+                        <button
+                          className="text-button"
+                          onClick={() => openCurator(curator.duplicateOf!)}
+                        >
+                          {" "}
+                          Open linked profile
+                        </button>
+                      )}
+                    </p>
+                  )}
               </div>
             </div>
             <div className="case-heading-right">
@@ -934,6 +1046,7 @@ export default function App() {
                   [7, "Last 7 days"],
                   [30, "Last 30 days"],
                   [90, "Last 90 days"],
+                  [180, "Last 6 months"],
                   [365, "Last year"],
                   [0, "All available history"],
                 ].map(([v, label]) => (
@@ -947,7 +1060,7 @@ export default function App() {
           {view === "trace" && curator && draft ? (
             <>
               <section
-                className={`workbench curator-workbench ${mode === "overview" ? "overview-workbench" : ""} ${mode === "trace" ? "network-workbench" : ""} ${source ? "reader-open" : ""}`}
+                className={`workbench curator-workbench ${mode === "overview" ? "overview-workbench" : ""} ${mode === "milestones" ? "milestone-workbench" : ""} ${source ? "reader-open" : ""}`}
                 aria-label="Curator evidence workspace"
               >
                 <CuratorContext
@@ -959,7 +1072,13 @@ export default function App() {
                   editor={editor}
                   annotation={editor && reviewsReady ? draft : undefined}
                   canEdit={canEdit}
-                  onRate={(rating) => updateDraft({ ...draft, rating })}
+                  onRate={(rating) =>
+                    updateDraft({
+                      ...draft,
+                      rating,
+                      tier: tierForRating(rating),
+                    })
+                  }
                   onAssess={() => setAssessment(true)}
                   onSkill={(skill) => {
                     setDirectorySkill(skill);
@@ -972,7 +1091,7 @@ export default function App() {
                     setDetail({ type: "profile", id: curator.id })
                   }
                 />
-                <div className="canvas-area">
+                <div className="canvas-area" ref={profileCanvas}>
                   <div className="canvas-topbar">
                     <div className="scope-control">
                       <button
@@ -995,15 +1114,23 @@ export default function App() {
                       </select>
                     </div>
                     <div className="view-control">
-                      <button aria-label="Curator overview" aria-pressed={mode === "overview"} className={mode === "overview"?"active":""} onClick={()=>setMode("overview")}><Compass size={15}/><span>Overview</span></button>
                       <button
-                        aria-label="Community graph view"
-                        aria-pressed={mode === "trace"}
-                        className={mode === "trace" ? "active" : ""}
-                        onClick={() => setMode("trace")}
+                        aria-label="Curator overview"
+                        aria-pressed={mode === "overview"}
+                        className={mode === "overview" ? "active" : ""}
+                        onClick={() => setMode("overview")}
                       >
-                        <Network size={14} />
-                        <span>Graph</span>
+                        <Compass size={15} />
+                        <span>Overview</span>
+                      </button>
+                      <button
+                        aria-label="Curator milestones"
+                        aria-pressed={mode === "milestones"}
+                        className={mode === "milestones" ? "active" : ""}
+                        onClick={() => setMode("milestones")}
+                      >
+                        <Milestone size={14} />
+                        <span>Milestones</span>
                       </button>
                       <button
                         aria-label="Evidence list"
@@ -1017,36 +1144,26 @@ export default function App() {
                     </div>
                   </div>
                   {mode === "overview" ? (
-                    <ContributionStory key={`${curator.id}:${scope}:${days}`} curator={curator} snapshot={snapshot} events={scopedEvents} groups={groups} days={days} scope={scope}
-                      onScope={id=>{setScope(id);setSource(null);}}
-                      onSource={event=>setSource({event})} onActivity={()=>setMode("activity")} onGraph={()=>setMode("trace")} onCurator={openCurator}/>
-                  ) : mode === "trace" ? (
-                    <CommunityNetwork
+                    <ContributionStory
+                      key={`${curator.id}:${scope}:${days}`}
                       curator={curator}
                       snapshot={snapshot}
+                      events={scopedEvents}
+                      groups={groups}
                       days={days}
                       scope={scope}
-                      annotations={editor ? annotations : []}
-                      editor={editor}
-                      groups={scopedGroups}
-                      citations={editor ? pins : []}
-                      selectedSourceKey={
-                        source ? citationKey(source.event) : undefined
-                      }
+                      onScope={(id) => {
+                        setScope(id);
+                        setSource(null);
+                      }}
                       onSource={(event) => setSource({ event })}
-                      onSpace={sourceInScope}
-                      onCurator={openCurator}
-                      blocked={
-                        !!detail ||
-                        !!login ||
-                        coverage ||
-                        assessment ||
-                        !!completion ||
-                        searchOpen
-                      }
-                      onProfile={() =>
-                        setDetail({ type: "profile", id: curator.id })
-                      }
+                      onActivity={() => setMode("activity")}
+                    />
+                  ) : mode === "milestones" ? (
+                    <CuratorMilestones
+                      curator={curator}
+                      snapshot={snapshot}
+                      onSource={(event) => setSource({ event })}
                     />
                   ) : (
                     <div className="activity-list">
@@ -1098,7 +1215,7 @@ export default function App() {
                   <div>
                     <Pin size={14} />
                     <strong>
-                      {editor ? "Your evidence" : "Explore the record"}
+                      {editor ? "Review sources" : "Explore the record"}
                     </strong>
                     {editor && <span>{pins.length} attached</span>}
                   </div>
@@ -1155,7 +1272,7 @@ export default function App() {
                             ? "Loading private assessments…"
                             : db !== "ready"
                               ? "Database unavailable. Saved facts remain available."
-                              : "Open a source and attach it to your review."}
+                              : "Open a contribution and choose Save to review. Sources are optional context for your assessment."}
                         </span>
                       )
                     ) : (
@@ -1234,11 +1351,34 @@ export default function App() {
                   onOpen={(id) => openDetail("proposal", id)}
                 />
               )}
-              {view === "activity" && (
-                <GlobalActivity
-                  events={recent}
+              {(
+                [
+                  "activity",
+                  "changes",
+                  "retention",
+                  "governance",
+                  "health",
+                  "milestones",
+                ] as string[]
+              ).includes(view) && (
+                <ActivityWorkspace
                   snapshot={snapshot}
-                  onOpen={openDetail}
+                  days={days}
+                  view={view as AnalyticsView}
+                  onDays={setDays}
+                  onNavigate={navigate}
+                  onCurator={openCurator}
+                  onSource={(event) => setSource({ event })}
+                  onProposal={(id) => openDetail("proposal", id)}
+                  onCoverage={() => setCoverage(true)}
+                  onReview={
+                    canEdit
+                      ? (id) => {
+                          openCurator(id);
+                          setAssessment(true);
+                        }
+                      : undefined
+                  }
                 />
               )}
               {view === "reports" &&
@@ -1562,8 +1702,10 @@ export default function App() {
             )}
           </div>
           <footer className="search-foot">
-            {snapshot.curators.filter(c => (c.directory ?? "listed") === "listed").length.toLocaleString()} directory records ·{" "}
-            {snapshot.spaces.length} spaces{" "}
+            {snapshot.curators
+              .filter((c) => (c.directory ?? "listed") === "listed")
+              .length.toLocaleString()}{" "}
+            directory records · {snapshot.spaces.length} spaces{" "}
             <span>Tab to navigate · Enter to open</span>
           </footer>
         </TraceDialog>
@@ -1799,7 +1941,9 @@ function SourceReader({
                   ? "Cast an observed vote"
                   : e.kind === "comment"
                     ? "Comment activity observed"
-                    : "Ranking activity observed"}
+                    : e.kind === "debate"
+                      ? "Recorded an edit to a Geo debate. This identifies the contributor who recorded the content, not necessarily a debate participant"
+                      : "Ranking activity observed"}
             {e.version != null ? ` · version ${e.version}` : ""}.
           </p>
           <small>
@@ -1903,6 +2047,16 @@ function SourceReader({
             </p>
           )}
         </details>
+        {p && (
+          <a
+            className="primary full-width"
+            href={geoProposalUrl(p.spaceId, p.id)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open proposal in Geo <ArrowUpRight size={14} />
+          </a>
+        )}
         {eventSpaces(e).map((id) => (
           <a
             key={id}
@@ -1935,13 +2089,13 @@ function SourceReader({
             disabled={attached}
           >
             {attached ? <Check size={15} /> : <Pin size={15} />}{" "}
-            {attached ? "Attached to your review" : "Attach source to review"}
+            {attached ? "Saved to this review" : "Save to review"}
           </button>
         ) : (
           <p>
             {editor
-              ? "Open the author’s curator record to attach evidence."
-              : "Editor access is required to attach evidence to an assessment."}
+              ? "Open the author’s profile to save this source to a review."
+              : "Explore the source or open the author’s profile. Team reviews are available to editors."}
           </p>
         )}
         <p>Source history is partial. Keep the wider context.</p>

@@ -2,18 +2,19 @@
 
 Atlas is a curator workspace for exploring the people, contributions and relationships shaping Geo, and recording source-backed team assessments.
 
-![Atlas relationship explorer](docs/images/graph.png)
-
 ## Product
 
-- **Curator directory:** search, space and topic filters, activity patterns, profile comparison and CSV exports.
-- **Contribution overview:** dated activity, selectable periods, space context and shared memberships.
-- **Relationship map:** animated curator avatars connected to spaces, profile skills, topics and editor-only teams. Select a connection to inspect it; open a profile explicitly. Pan, zoom, keyboard controls, reduced motion and pagination are supported.
-- **Source reading:** six-record graph pages and a full activity view lead to factual source records, attribution and Geo links.
-- **Editor reviews:** classifications, tiers, reviewer stars, teams, written assessments and stable evidence citations. Revision checks, audit history and conflict recovery protect saved work.
+- **Activity first:** an animated contribution overview with individual-person filters, 7-day through all-history windows, contribution mix, source inspection and saved public views. Debates are attributed to the accounts recording them in Geo.
+- **People:** visible filters, recent contributions by default, historical X followers, automatic activity labels, profile comparison and CSV exports.
+- **What changed?:** consecutive-period contribution comparisons with person/source drilldowns.
+- **Retention and milestones:** first-observed contribution cohorts, completed return windows and source-backed progress on individual profiles.
+- **Governance and space health:** proposal states, tallies, execution timing, direct Geo links, contribution concentration and participation comparisons.
+- **Editor reviews:** private classifications, linked stars/tiers, S1 Curator and Debater roles, optional source citations, ownership, priority and due dates. Revision checks and audit history protect saved work.
 - **Google/email access:** Privy authentication with server-verified identities and explicit editor invitations. Public browsing requires no login.
 
-Activity is evidence, not an automatic judgment. Missing avatars, similar names or quiet periods do not assign an inactivity or Sybil classification. Atlas writes its own reviews; it does not remove curators or submit governance changes to Geo.
+Automatic Active / Inactive labels describe a 30-day observation rule, with Unknown for insufficient or stale data. They do not overwrite team assessments or establish a Sybil classification. Atlas writes its own reviews; it does not remove curators or submit governance changes to Geo. Email outreach is on hold.
+
+See [the implementation checklist, metric definitions and analytics alignment](docs/ACTIVITY-ANALYTICS.md).
 
 ## Stack
 
@@ -83,15 +84,14 @@ npm test
 npm run build
 ```
 
-The tests cover factual relationships, migration, profile projection, cleanup, authentication, review evidence and graph layout. Database integration tests require Neo4j; they report an explicit skip when it is unavailable. The classification backup round-trip also requires an installed source snapshot. With no source dataset in either Neo4j or the local cache, the public API test checks the empty-workspace response.
+The tests cover analytics boundaries, retention eligibility, milestones, governance, factual relationships, migration, profile projection, cleanup, authentication and durable review evidence. Database integration tests require Neo4j; they report an explicit skip when it is unavailable. The classification backup round-trip also requires an installed source snapshot. With no source dataset in either Neo4j or the local cache, the public API test checks the empty-workspace response.
 
-Browser tests require the running application and a provisioned snapshot:
+The current product browser check needs the running web preview and uses isolated API fixtures. An installed source snapshot enables an additional read-only volume check:
 
 ```bash
 npx playwright install chromium --only-shell
 npm run test:browser
 npm run test:auth-browser
-node --import tsx scripts/graph-check.ts
 ```
 
 Editor browser tests use isolated fixtures rather than altering real curator reviews. Screenshots and recordings are generated under the ignored `artifacts/` directory. Historical documentation may link to those local artifacts and private run reports; they are not shipped in Git.
@@ -109,8 +109,8 @@ The production application needs the built client, supervised API and worker pro
 - [Operational data handoff](data/README.md)
 - [Railway deployment](docs/RAILWAY.md)
 - [Connected curator experience](docs/CONNECTED-WORKSPACE.md)
-- [Relationship map](docs/RELATIONSHIP-MAP.md)
+- [Activity analytics and metric definitions](docs/ACTIVITY-ANALYTICS.md)
 - [Validation record](docs/VALIDATION.md)
 - [Original artwork and font provenance](docs/art/README.md)
 
-The repository retains earlier campus/landscape implementations as design history. They are absent from the active application entry point; their browser scripts target those historical interfaces. Included fonts retain their SIL Open Font License notices.
+The repository retains earlier graph/campus/landscape implementations as design history. They are absent from the active application entry point; their browser scripts target those historical interfaces. Included fonts retain their SIL Open Font License notices.

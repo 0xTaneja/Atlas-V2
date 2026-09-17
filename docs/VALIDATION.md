@@ -1,5 +1,25 @@
 # Atlas curator workspace validation
 
+## Debates, directory exclusion and visual refinement — 2026-09-17
+
+**102 tests passed, 0 failed, 0 skipped.** The final production build and browser runner pass. The existing deferred Privy chunk-size advisory remains. Integration checks used a separate temporary native Neo4j instance. Test files now run sequentially so one test's temporary review cannot enter another test's classification export. The temporary database was stopped after validation; the local preview database remains running.
+
+The browser runner checks person/type filters, saved person views, debate source reading, absence of Graph and Shared spaces, milestone toolbar separation, editor workflows, and 390px/320px layouts. Profile rhythm text has explicit contrast regression checks against its new background. Desktop and mobile screenshots, including the real directory and profile, were visually inspected under `artifacts/analytics/`. These are targeted checks, not a claim of a complete accessibility audit.
+
+The local source refresh contains **1,146 records, 25,951 activity entries and 13 debate-related edits**. All sampled debate edits are attributed to **Debates bot**, the recording account; they are not assigned to the named speakers. The source sample is partial and no historical backfill was run. **423 records remain in the default directory.** Web Knowledge was explicitly assessed as automation and archived, with its history preserved, a revisioned audit entry, and a private pre-change backup. Database/cache parity, unrelated-review preservation and exclusion after the next cleanup were verified. The person selector and curator queue omit archived bots by default; explicit archive/all-source inspection remains available.
+
+Local backup and verification report: `data/runtime/refinement-backups/2026-09-17T08-45-58.129Z/`. No changes were made to Railway. The current visual system is light cream navigation, forest contribution surfaces, raspberry interaction states and shared typography. Graphs remain removed at the user's request.
+
+## Activity and analytics — 2026-09-16/17
+
+**97 tests passed, 0 failed, 0 skipped.** The production build passes. Database checks ran against an isolated temporary native Neo4j instance, including authenticated saves, role changes, star-to-tier normalization, follow-up fields, revision conflicts, audit history, private exports, and public access controls. No production state was changed.
+
+The new [analytics browser runner](../scripts/analytics-check.ts) passed Activity, What changed?, retention, milestones, governance, space health, saved views, CSV downloads, source reading and saving, editor conflicts and reloads, and 390px/320px layouts with reduced motion. Screenshots were visually inspected. The local snapshot was exercised read-only with **1,102 records and 24,815 activity entries**. Browser editor actions use isolated fixtures; no real Privy sign-in or email send was submitted.
+
+The [implementation checklist and metric definitions](ACTIVITY-ANALYTICS.md) specify partial-history limits, cohort eligibility, observation cutoffs, historical follower counts, and integrations that need additional source access. Email outreach remains on hold. These changes have not been deployed. The existing deferred Privy bundle-size advisory remains.
+
+Earlier sections below are historical validation records for previous product versions.
+
 ## Railway preparation — 2026-09-13
 
 **78 tests passed, 0 failed, 0 skipped.** The production build passes. A separate source-only release, without the private dataset or downloaded avatars, also passed `npm ci` and `npm run build`. `railway.json` validates against Railway's official JSON schema. The current Railway CLI's volume-upload and SSH command syntax was checked.

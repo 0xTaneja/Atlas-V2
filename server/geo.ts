@@ -11,7 +11,7 @@ import type {
   Proposal,
   Snapshot,
 } from "../shared/model";
-import { syncCommentsAndRankings } from "./semantic-activity";
+import { syncSemanticActivity } from "./semantic-activity";
 
 export async function graphql<T>(
   query: string,
@@ -468,7 +468,9 @@ export async function syncGeo(previous: Snapshot, links: IdentityLink[]) {
       detail: `${r.nodes.length} recent edit versions observed globally. Space attribution is unavailable for these records; they count only toward global observed activity.`,
     });
   });
-  await safe("Comments and rankings", () => syncCommentsAndRankings(next));
+  await safe("Debates, comments and rankings", () =>
+    syncSemanticActivity(next),
+  );
   ensureActivityActors(next);
   const previousEvents = new Map(previous.activities.map((e) => [e.id, e]));
   for (const event of next.activities) {
@@ -478,10 +480,18 @@ export async function syncGeo(previous: Snapshot, links: IdentityLink[]) {
         event.spaceIds = known.spaceIds;
         event.spaceId = known.spaceId;
       }
-      if (known.observedKinds?.length && !event.observedKinds?.length) {
-        event.observedKinds = known.observedKinds;
-        event.kind = known.kind;
-        event.entityIds = known.entityIds;
+      if (known.observedKinds?.length) {
+        event.observedKinds = [
+          ...new Set([...known.observedKinds, ...(event.observedKinds ?? [])]),
+        ];
+        event.kind = event.observedKinds.includes("debate")
+          ? "debate"
+          : event.observedKinds.length === 1
+            ? event.observedKinds[0]
+            : "edit";
+        event.entityIds = [
+          ...new Set([...(known.entityIds ?? []), ...(event.entityIds ?? [])]),
+        ];
       }
     }
   }

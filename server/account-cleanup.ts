@@ -198,6 +198,7 @@ export function cleanAccounts(
       state = "archived";
       add(c.id, "existing-manual-duplicate-test-decision");
     } else if (a?.accountType === "automation") {
+      state = "archived";
       add(c.id, "existing-automation-assessment");
     } else if (has(nonPersonal)) {
       add(c.id, "non-personal-space-actor");
