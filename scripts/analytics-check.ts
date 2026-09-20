@@ -173,6 +173,35 @@ ages.forEach((dates, i) =>
     } as Activity),
   ),
 );
+snapshot.activities.find(
+  (e) => e.accountId === "account-0" && e.occurredAt === at(1),
+)!.workTypes = ["injection", "dataset"];
+snapshot.memberships.push({
+  accountId: "account-0",
+  spaceId: "space-0",
+  role: "editor",
+});
+snapshot.communityCalls = [
+  {
+    id: "call-occurrence-0",
+    spaceId: "space-0",
+    seriesId: "call-series-0",
+    eventIds: ["call-event-0"],
+    name: "Science weekly community call",
+    startsAt: at(7),
+    checkedAt: at(0),
+    state: "available",
+    ended: true,
+    attendees: [
+      {
+        accountId: "account-0",
+        firstJoinedAt: at(7),
+        lastLeftAt: at(7 - 1 / 24),
+        sessionCount: 2,
+      },
+    ],
+  },
+];
 const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.ATLAS_BROWSER_EXECUTABLE,
@@ -184,6 +213,7 @@ let editor = false,
   failSave = false;
 const reviews = new Map<string, Annotation>();
 async function setup(page: Page, source = snapshot) {
+  let failedNextPage = false;
   page.setDefaultTimeout(15000);
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/api/**", async (route) => {
@@ -195,6 +225,43 @@ async function setup(page: Page, source = snapshot) {
         body: JSON.stringify(body),
       });
     if (path === "/world") return json(source);
+    if (path.endsWith("/content")) {
+      const next = new URL(route.request().url()).searchParams.has("cursor");
+      if (next && !failedNextPage) {
+        failedNextPage = true;
+        return json({ error: "Geo is temporarily unavailable." }, 502);
+      }
+      return json({
+        proposalId: "proposal-open",
+        spaceId: "space-0",
+        version: 2,
+        status: "ACTIVE",
+        fetchedAt: at(0),
+        pagination: {
+          cursor: next ? null : "next-page",
+          hasMore: !next,
+          totalEntities: 2,
+        },
+        entities: [
+          {
+            entityId: next ? "next-entity" : "research-entity",
+            name: next ? "Additional sources" : "Research collection",
+            values: [
+              {
+                propertyId: "description",
+                propertyName: "Description",
+                spaceId: "space-0",
+                type: "TEXT",
+                before: "Original sources",
+                after: "Expanded peer-reviewed sources",
+              },
+            ],
+            relations: [],
+            blocks: [],
+          },
+        ],
+      });
+    }
     if (path === "/health") return json({ database: "ready" });
     if (path === "/session")
       return json(
@@ -268,11 +335,51 @@ async function tab(page: Page, name: string) {
     .getByRole("button", { name, exact: true })
     .click();
 }
+async function checkProfileActivity(page: Page) {
+  await page
+    .getByRole("button", { name: "Evidence list", exact: true })
+    .click();
+  const canvas = page.locator(".activity-workbench .canvas-area");
+  await canvas.evaluate((e) => {
+    e.scrollTop = 0;
+  });
+  const bar = (await page.locator(".canvas-topbar").boundingBox())!;
+  const feed = (await page.locator(".activity-list").boundingBox())!;
+  const footer = (await page.locator(".scope-message").boundingBox())!;
+  expect(feed.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+  expect(footer.y).toBeGreaterThanOrEqual(feed.y + feed.height - 1);
+  const surfaces = await canvas.evaluate((e) => {
+    const colors = [".canvas-topbar", ".activity-list", ".scope-message"].map(
+      (selector) =>
+        getComputedStyle(e.querySelector(selector)!).backgroundColor,
+    );
+    return {
+      background: getComputedStyle(e).backgroundColor,
+      toolbar: colors[0],
+      list: colors[1],
+      footer: colors[2],
+    };
+  });
+  expect(surfaces.toolbar).toBe(surfaces.background);
+  for (const color of [surfaces.list, surfaces.footer])
+    expect([surfaces.background, "rgba(0, 0, 0, 0)"]).toContain(color);
+  // Keyboard focus can reach the last visible record; it is contained by the
+  // scrollable canvas instead of spilling out of an absolutely positioned box.
+  await page.locator(".activity-list .reader-event").last().focus();
+  await expect(
+    page.locator(".activity-list .reader-event").last(),
+  ).toBeInViewport();
+  await canvas.evaluate((e) => {
+    e.scrollTop = 0;
+  });
+}
 try {
   const page = await browser.newPage({
     viewport: { width: 1600, height: 1000 },
   });
   await setup(page);
+  await page.goto(`${base}/#curators`);
+  await expect(page.getByLabel("Sort curators")).toBeVisible();
   await page.goto(base);
   await expect(page.locator(".intelligence-workspace")).toBeVisible();
   await expect(page.getByLabel("Activity time window")).toHaveValue("90");
@@ -329,12 +436,9 @@ try {
   if (await page.getByRole("dialog").count())
     await page.keyboard.press("Escape");
   await capture(page, "changes-desktop");
-  await tab(page, "Contribution retention");
-  await expect(page.locator(".retention-table")).toBeVisible();
-  await page.locator(".cohort-denominator:enabled").first().click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await capture(page, "retention-desktop");
+  await expect(
+    page.getByRole("button", { name: "Retention", exact: true }),
+  ).toHaveCount(0);
   await tab(page, "Milestones");
   await expect(page.locator(".milestone-feed")).toBeVisible();
   await tab(page, "Governance");
@@ -376,11 +480,124 @@ try {
     "observed",
   );
   await expect(page.getByLabel("Sort curators")).toHaveValue("recent");
-  await expect(page.getByLabel("X followers · historical")).toBeVisible();
+  await expect(page.getByLabel("Filter by activity tag")).toBeVisible();
   await expect(page.locator(".community-pulse")).toHaveCount(0);
-  await page.getByLabel("X followers · historical").selectOption("1000");
-  await expect(page.locator(".person-card")).toHaveCount(3);
+  await page.getByLabel("Sort curators").selectOption("followers:x:desc");
+  await expect(page.locator(".follower-counts").first()).toContainText(
+    "GitHub",
+  );
+  await expect(page.locator(".follower-counts").first()).toContainText(
+    "LinkedIn",
+  );
+  const descendingFirst = await page
+    .locator(".person-heading strong")
+    .first()
+    .innerText();
+  await page.getByLabel("Sort curators").selectOption("followers:x:asc");
+  expect(
+    await page.locator(".person-heading strong").first().innerText(),
+  ).not.toBe(descendingFirst);
+  await page
+    .getByLabel("Filter by activity tag")
+    .selectOption("active-injection");
+  await expect(page.locator(".person-card")).toHaveCount(1);
+  await expect(page.locator(".activity-summary .auto-status")).toHaveCount(1);
+  await expect(
+    page.locator(".activity-tags").getByLabel("Active S1", { exact: true }),
+  ).toHaveText("S1");
+  await expect(
+    page
+      .locator(".activity-tags")
+      .getByLabel("Active injection", { exact: true }),
+  ).toHaveText("Injection");
+  await page
+    .getByRole("button", {
+      name: "Explain activity for Maya Chen",
+      exact: true,
+    })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Activity details" }),
+  ).toContainText("Active injection");
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", {
+      name: "Explain activity for Maya Chen",
+      exact: true,
+    }),
+  ).toBeFocused();
+  await page
+    .getByLabel("Filter by activity tag")
+    .selectOption("active-community-calls");
+  await expect(page.locator(".person-card")).toHaveCount(1);
+  await expect(
+    page
+      .locator(".activity-tags")
+      .getByLabel("Active community calls", { exact: true }),
+  ).toHaveText("Community calls");
+  await page
+    .getByRole("button", {
+      name: "Explain activity for Maya Chen",
+      exact: true,
+    })
+    .click();
+  const attendanceDialog = page.getByRole("dialog", {
+    name: "Activity details",
+  });
+  await expect(attendanceDialog).toContainText("1 community call");
+  await expect(
+    attendanceDialog.getByRole("link", {
+      name: "Science weekly community call",
+    }),
+  ).toHaveAttribute(
+    "href",
+    "https://www.geobrowser.io/space/space-0/call-event-0",
+  );
+  await expect(
+    attendanceDialog.getByRole("link", { name: "View Geo attendance record" }),
+  ).toHaveAttribute("href", /\/attendees\/space-0\/call-series-0\/\d+$/);
+  await capture(page, "community-call-evidence");
+  await page.keyboard.press("Escape");
+  await page.getByLabel("Filter by activity tag").selectOption("");
   await capture(page, "people-desktop");
+  await page.getByRole("button", { name: "Curator list", exact: true }).click();
+  await capture(page, "people-list-desktop");
+  await page
+    .getByRole("button", { name: "Curator cards", exact: true })
+    .click();
+  await page.goto(`${base}/#spaces`);
+  await page.locator(".space-card").first().click();
+  const spaceDialog = page.getByRole("dialog", { name: "Space record" });
+  await expect(spaceDialog).toBeVisible();
+  expect((await spaceDialog.boundingBox())!.width).toBeGreaterThan(900);
+  await spaceDialog.getByRole("tab", { name: "Editors", exact: true }).click();
+  await expect(spaceDialog.locator(".roster")).toContainText("Maya Chen");
+  await capture(page, "space-editors-desktop");
+  await spaceDialog
+    .getByRole("tab", { name: "Proposals", exact: true })
+    .click();
+  await spaceDialog.locator(".compact-proposals button").first().click();
+  const proposalDialog = page.getByRole("dialog", { name: "Proposal record" });
+  await expect(proposalDialog.locator(".proposal-reader")).toContainText(
+    "Expanded peer-reviewed sources",
+  );
+  await expect(proposalDialog.locator(".change-before")).toContainText(
+    "Original sources",
+  );
+  await proposalDialog
+    .getByRole("button", { name: /Load more changes/ })
+    .click();
+  await expect(proposalDialog.getByRole("alert")).toContainText(
+    "temporarily unavailable",
+  );
+  await expect(proposalDialog.locator(".changed-entity")).toHaveCount(1);
+  await proposalDialog
+    .getByRole("button", { name: "Retry", exact: true })
+    .click();
+  await expect(proposalDialog.locator(".changed-entity")).toHaveCount(2);
+  await capture(page, "proposal-data-desktop");
+  await page.keyboard.press("Escape");
+
   await page.goto(`${base}/#curator/person-0`);
   await expect(page.locator(".case-heading h2")).toHaveText("Maya Chen");
   await expect(page.getByText("Shared spaces", { exact: true })).toHaveCount(0);
@@ -426,6 +643,8 @@ try {
   const toolbar = (await page.locator(".canvas-topbar").boundingBox())!;
   const milestones = (await page.locator(".curator-milestones").boundingBox())!;
   expect(milestones.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height - 1);
+  await checkProfileActivity(page);
+  await capture(page, "profile-activity");
   await expect(
     page.getByRole("button", { name: "Personal graph", exact: true }),
   ).toHaveCount(0);
@@ -509,19 +728,44 @@ try {
     await mobile.goto(base);
     await expect(mobile.locator(".intelligence-workspace")).toBeVisible();
     await capture(mobile, `activity-mobile-${width}`);
-    for (const label of [
-      "What changed?",
-      "Contribution retention",
-      "Governance",
-      "Space health",
-    ]) {
+    for (const label of ["What changed?", "Governance", "Space health"]) {
       await tab(mobile, label);
       await fits(mobile);
     }
     await capture(mobile, `health-mobile-${width}`);
     await mobile.goto(`${base}/#curators`);
-    await expect(mobile.getByLabel("X followers · historical")).toBeVisible();
+    await expect(mobile.getByLabel("Filter by activity tag")).toBeVisible();
     await capture(mobile, `people-mobile-${width}`);
+    await mobile
+      .getByLabel("Filter by activity tag")
+      .selectOption("active-community-calls");
+    await mobile
+      .getByRole("button", {
+        name: "Explain activity for Maya Chen",
+        exact: true,
+      })
+      .click();
+    await expect(
+      mobile.getByRole("dialog", { name: "Activity details" }),
+    ).toContainText("Science weekly community call");
+    await capture(mobile, `community-call-evidence-mobile-${width}`);
+    await mobile.keyboard.press("Escape");
+    await mobile.getByLabel("Filter by activity tag").selectOption("");
+    await mobile
+      .getByRole("button", { name: "Curator list", exact: true })
+      .click();
+    await capture(mobile, `people-list-mobile-${width}`);
+    await mobile.goto(`${base}/#spaces`);
+    await mobile.locator(".space-card").first().click();
+    await mobile.getByRole("tab", { name: "Editors", exact: true }).click();
+    await capture(mobile, `space-editors-mobile-${width}`);
+    await mobile.getByRole("tab", { name: "Proposals", exact: true }).click();
+    await mobile.locator(".compact-proposals button").first().click();
+    await expect(mobile.locator(".proposal-reader")).toContainText(
+      "Expanded peer-reviewed sources",
+    );
+    await capture(mobile, `proposal-data-mobile-${width}`);
+    await mobile.keyboard.press("Escape");
     await mobile.goto(`${base}/#curator/person-0`);
     await mobile
       .getByRole("button", { name: "Curator milestones", exact: true })
@@ -532,6 +776,8 @@ try {
       .locator(".curator-milestones")
       .boundingBox())!;
     expect(timeline.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+    await checkProfileActivity(mobile);
+    await capture(mobile, `profile-activity-mobile-${width}`);
     await expect(
       mobile.getByRole("button", { name: "Personal graph", exact: true }),
     ).toHaveCount(0);
@@ -554,8 +800,7 @@ try {
         .locator("option")
         .filter({ hasText: "Web Knowledge" }),
     ).toHaveCount(0);
-    await tab(realPage, "Contribution retention");
-    await capture(realPage, "retention-local-snapshot");
+
     await realPage.goto(`${base}/#curators`);
     await realPage.getByLabel("Search curators").fill("Web Knowledge");
     await expect(

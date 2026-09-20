@@ -1,3 +1,4 @@
+import ActivityTags from "./ActivityTags";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -40,7 +41,7 @@ import ActivityWorkspace, {
   CuratorMilestones,
   type AnalyticsView,
 } from "./ActivityWorkspace";
-import { activityStatus, snapshotTime, validEvents } from "../shared/analytics";
+import { snapshotTime, validEvents } from "../shared/analytics";
 import CuratorDirectory from "./CuratorDirectory";
 import ContributionStory from "./ContributionStory";
 import CuratorContext, {
@@ -85,7 +86,6 @@ const viewTitle: Record<View, string> = {
   trace: "Curator reviews",
   curators: "People",
   changes: "What changed?",
-  retention: "Contribution retention",
   governance: "Governance",
   health: "Space health",
   milestones: "Curator milestones",
@@ -111,9 +111,15 @@ export default function App() {
   const [directorySkill, setDirectorySkill] = useState("");
   const [directorySpace, setDirectorySpace] = useState("");
   const [directoryRequest, setDirectoryRequest] = useState(0);
-  const [view, setView] = useState<View>(() =>
-      window.location.hash.startsWith("#curator/") ? "trace" : "activity",
-    ),
+  const [view, setView] = useState<View>(() => {
+      const route = window.location.hash.slice(1);
+      if (route.startsWith("curator/")) return "trace";
+      return Object.hasOwn(viewTitle, route) &&
+        route !== "reports" &&
+        route !== "trace"
+        ? (route as View)
+        : "activity";
+    }),
     [queueOpen, setQueueOpen] = useState(() => window.innerWidth > 900),
     [queueFilter, setQueueFilter] = useState("open"),
     [queueQuery, setQueueQuery] = useState(""),
@@ -387,7 +393,10 @@ export default function App() {
   useEffect(() => {
     if (!snapshot) return;
     const read = () => {
-      const directory = window.location.hash.slice(1);
+      const directory =
+        window.location.hash === "#retention"
+          ? "activity"
+          : window.location.hash.slice(1);
       if (
         !directory ||
         [
@@ -397,7 +406,6 @@ export default function App() {
           "activity",
           "reports",
           "changes",
-          "retention",
           "governance",
           "health",
           "milestones",
@@ -611,7 +619,7 @@ export default function App() {
     return (
       <div className="startup">
         <span className="wordmark">
-          atlas <small>Curator intelligence</small>
+          Atlas <small>Curator intelligence</small>
         </span>
         {error ? (
           <>
@@ -646,7 +654,7 @@ export default function App() {
             <PanelLeft size={17} />
           </button>
           <button className="wordmark" onClick={() => navigate("activity")}>
-            atlas <small>Curator intelligence</small>
+            Atlas <small>Curator intelligence</small>
           </button>
         </div>
         <div className="app-location">
@@ -811,7 +819,6 @@ export default function App() {
                 ["activity", List, "Activity"],
                 ["curators", Users, "People"],
                 ["changes", Compass, "What changed?"],
-                ["retention", Clock3, "Retention"],
                 ["governance", FileText, "Governance"],
                 ["spaces", Layers3, "Spaces"],
                 ...(editor
@@ -975,26 +982,13 @@ export default function App() {
                       : "Explore the people and contributions shaping Geo."}
                 </p>
                 {view === "trace" && curator && (
-                  <span
-                    className={`auto-status is-${activityStatus(
-                      curator,
-                      curator.accountIds.flatMap(
-                        (id) => activityIndex.get(id) ?? [],
-                      ),
-                      snapshot,
-                    )}`}
-                    title="Automatic 30-day observation rule; independent of private risk assessments."
-                  >
-                    Activity:{" "}
-                    {activityStatus(
-                      curator,
-                      curator.accountIds.flatMap(
-                        (id) => activityIndex.get(id) ?? [],
-                      ),
-                      snapshot,
-                    )}{" "}
-                    <small>auto · 30 days</small>
-                  </span>
+                  <ActivityTags
+                    curator={curator}
+                    events={curator.accountIds.flatMap(
+                      (id) => activityIndex.get(id) ?? [],
+                    )}
+                    snapshot={snapshot}
+                  />
                 )}
                 {view === "trace" &&
                   curator?.directory &&
@@ -1060,7 +1054,7 @@ export default function App() {
           {view === "trace" && curator && draft ? (
             <>
               <section
-                className={`workbench curator-workbench ${mode === "overview" ? "overview-workbench" : ""} ${mode === "milestones" ? "milestone-workbench" : ""} ${source ? "reader-open" : ""}`}
+                className={`workbench curator-workbench ${mode}-workbench ${source ? "reader-open" : ""}`}
                 aria-label="Curator evidence workspace"
               >
                 <CuratorContext
@@ -1178,7 +1172,7 @@ export default function App() {
                   {mode === "activity" && (
                     <div className="scope-message">
                       <strong>
-                        {scopedEvents.length.toLocaleString()} observed actions
+                        {scopedEvents.length.toLocaleString()} contributions
                       </strong>
                       <span>
                         {" "}
@@ -1355,7 +1349,6 @@ export default function App() {
                 [
                   "activity",
                   "changes",
-                  "retention",
                   "governance",
                   "health",
                   "milestones",
@@ -1425,7 +1418,7 @@ export default function App() {
                 : "Proposal record"
           }
           onClose={() => setDetail(null)}
-          className="record-dialog"
+          className={`record-dialog ${detail.type === "space" ? "space-dialog" : detail.type === "proposal" ? "proposal-dialog" : ""}`}
         >
           <div className="detail-body">
             {detail.type === "profile" && byId.get(detail.id) && (
@@ -1444,7 +1437,7 @@ export default function App() {
                   snapshot={snapshot}
                   events={recent}
                   onOpen={openDetail}
-                  initialTab="activity"
+                  initialTab="members"
                 />
               ) : (
                 <>

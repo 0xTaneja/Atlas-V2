@@ -31,6 +31,7 @@ export function proposalEvent(p: Proposal): Activity {
     id: `proposal:${p.id}:${p.version}`,
     sourceId: p.id,
     kind: "proposal",
+    ...(p.workTypes?.length ? { workTypes: p.workTypes } : {}),
     accountId: p.accountId,
     spaceId: p.spaceId,
     title: p.name,
@@ -54,7 +55,24 @@ export function eventSpaces(e: Activity): string[] {
 }
 export function indexActivity(snapshot: Snapshot) {
   const byAccount = new Map<string, Activity[]>();
-  for (const e of snapshot.activities) {
+  const records = new Map(snapshot.activities.map((e) => [citationKey(e), e]));
+  for (const proposal of snapshot.proposals) {
+    const event = proposalEvent(proposal),
+      key = citationKey(event);
+    const existing = records.get(key);
+    records.set(key, {
+      ...existing,
+      ...event,
+      id: existing?.id ?? event.id,
+      workTypes: [
+        ...new Set([
+          ...(existing?.workTypes ?? []),
+          ...(event.workTypes ?? []),
+        ]),
+      ],
+    });
+  }
+  for (const e of records.values()) {
     if (!e.accountId) continue;
     const rows = byAccount.get(e.accountId) ?? [];
     rows.push(e);

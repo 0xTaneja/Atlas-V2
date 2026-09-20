@@ -1,3 +1,5 @@
+import { spacePeople, spaceProposals } from "../shared/space-people";
+import ProposalChanges from "./ProposalChanges";
 import {
   useCallback,
   useEffect,
@@ -250,11 +252,27 @@ function SpaceDirectory({
                     <Users size={14} />
                     {s.memberCount ?? "—"} members
                   </span>
-                  <span>
-                    {events.filter((e) => eventInSpace(e, s.id)).length}{" "}
-                    observed actions
-                  </span>
+                  <span>{s.editorCount ?? "—"} editors</span>
+                  <span>{spaceProposals(snapshot, s.id).length} proposals</span>
                 </footer>
+                <div className="space-editor-preview">
+                  <span className="space-editor-avatars">
+                    {spacePeople(snapshot, s.id, "editor")
+                      .slice(0, 4)
+                      .map((c) => (
+                        <Avatar key={c.id} curator={c} />
+                      ))}
+                  </span>
+                  <span>
+                    {spacePeople(snapshot, s.id, "editor")
+                      .slice(0, 2)
+                      .map((c) => c.name)
+                      .join(", ") || "Editor profiles unavailable"}
+                    {spacePeople(snapshot, s.id, "editor").length > 2
+                      ? ` +${spacePeople(snapshot, s.id, "editor").length - 2}`
+                      : ""}
+                  </span>
+                </div>
               </div>
             </button>
           ))}
@@ -666,121 +684,199 @@ function SpaceDetail({
   snapshot: Snapshot;
   events: Activity[];
   onOpen: (type: "space" | "curator" | "proposal", id: string) => void;
-  initialTab: "activity" | "curators" | "proposals";
+  initialTab: "activity" | "members" | "editors" | "proposals";
 }) {
-  const [tab, setTab] = useState(initialTab);
-  useEffect(() => setTab(initialTab), [initialTab, space.id]);
-  const ids = new Set(
-    snapshot.memberships
-      .filter((m) => m.spaceId === space.id)
-      .map((m) => m.accountId),
-  );
-  const curators = snapshot.curators.filter((c) =>
-    c.accountIds.some((id) => ids.has(id)),
-  );
+  const [tab, setTab] = useState(initialTab),
+    [query, setQuery] = useState(""),
+    [limit, setLimit] = useState(40);
+  useEffect(() => {
+    setTab(initialTab);
+    setQuery("");
+    setLimit(40);
+  }, [initialTab, space.id]);
+  const members = spacePeople(snapshot, space.id, "member"),
+    editors = spacePeople(snapshot, space.id, "editor");
   const local = events.filter((e) => eventInSpace(e, space.id));
+  const proposals = spaceProposals(snapshot, space.id);
+  const roster = (tab === "editors" ? editors : members).filter((c) =>
+    c.name.toLowerCase().includes(query.toLowerCase()),
+  );
   return (
     <>
       <div
         className="space-hero"
         style={{ "--space-color": space.color } as React.CSSProperties}
       >
-        <span className="hero-symbol">
-          <MapPin size={32} strokeWidth={1.2} />
-        </span>
         <span className="eyebrow">
-          {space.kind === "dataset" ? "DATASET COMMONS" : "CANONICAL SPACE"}
+          {space.kind === "dataset" ? "DATASET SPACE" : "GEO SPACE"}
         </span>
         <h2>{space.name}</h2>
         <p>{space.description}</p>
-        <button className="visit-space" onClick={() => setTab("curators")}>
-          <MapPin size={15} />
-          View space curators
-          <ArrowUpRight size={15} />
-        </button>
         <a href={geoSpaceUrl(space.id)} target="_blank" rel="noreferrer">
-          Explore in Geo
-          <ArrowUpRight size={14} />
+          Explore in Geo <ArrowUpRight size={14} />
         </a>
       </div>
-      <div className="metric-grid">
-        <div>
-          <b>{curators.length}</b>
-          <span>Curator records</span>
-        </div>
-        <div>
+      <div className="metric-grid space-metrics">
+        <button
+          onClick={() => {
+            setTab("members");
+            setQuery("");
+            setLimit(40);
+          }}
+        >
+          <b>{space.memberCount ?? "—"}</b>
+          <span>Members</span>
+        </button>
+        <button
+          onClick={() => {
+            setTab("editors");
+            setQuery("");
+            setLimit(40);
+          }}
+        >
           <b>{space.editorCount ?? "—"}</b>
-          <span>Editor roles</span>
-        </div>
-        <div>
-          <b>{local.length}</b>
-          <span>Observed actions</span>
-        </div>
+          <span>Editors</span>
+        </button>
+        <button
+          onClick={() => {
+            setTab("proposals");
+            setLimit(40);
+          }}
+        >
+          <b>{proposals.length}</b>
+          <span>Proposals</span>
+        </button>
       </div>
-      <div className="tabs">
-        {(["activity", "curators", "proposals"] as const).map((t) => (
+      <div className="tabs" role="tablist" aria-label="Space sections">
+        {(["members", "editors", "proposals", "activity"] as const).map((t) => (
           <button
+            role="tab"
+            aria-selected={tab === t}
+            aria-controls={`space-panel-${space.id}`}
+            id={`space-tab-${t}`}
             className={tab === t ? "active" : ""}
             key={t}
-            onClick={() => setTab(t)}
+            onClick={() => {
+              setTab(t);
+              setQuery("");
+              setLimit(40);
+            }}
           >
-            {t}
+            {t[0].toUpperCase() + t.slice(1)}
           </button>
         ))}
       </div>
-      {tab === "activity" && (
-        <Timeline
-          events={local.slice(0, 35)}
-          snapshot={snapshot}
-          onOpen={onOpen}
-          showPeople
-        />
-      )}
-      {tab === "curators" && (
-        <div className="roster">
-          {curators.map((c) => (
-            <button key={c.id} onClick={() => onOpen("curator", c.id)}>
-              <Avatar curator={c} />
-              <span>
-                <b>{c.name}</b>
-                <small>
-                  {snapshot.memberships
-                    .filter(
-                      (m) =>
-                        m.spaceId === space.id &&
-                        c.accountIds.includes(m.accountId),
-                    )
-                    .map((m) => m.role)
-                    .join(" · ")}
-                </small>
-              </span>
-              <ArrowUpRight size={15} />
-            </button>
-          ))}
-        </div>
-      )}
-      {tab === "proposals" && (
-        <div className="compact-proposals">
-          {snapshot.proposals
-            .filter((p) => p.spaceId === space.id)
-            .map((p) => (
-              <button key={p.id} onClick={() => onOpen("proposal", p.id)}>
-                <FileText size={17} />
-                <span>
-                  {p.name}
-                  <small>
-                    {proposalState(p)} · {ago(p.createdAt)}
-                  </small>
-                </span>
-                <ArrowUpRight size={15} />
+      <section
+        className="space-content"
+        role="tabpanel"
+        id={`space-panel-${space.id}`}
+        aria-labelledby={`space-tab-${tab}`}
+      >
+        {(tab === "members" || tab === "editors") && (
+          <>
+            <div className="space-roster-heading">
+              <h3>{tab === "editors" ? "Space editors" : "Space members"}</h3>
+              <input
+                aria-label={`Search space ${tab}`}
+                placeholder="Search by name…"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setLimit(40);
+                }}
+              />
+            </div>
+            <p className="data-note">
+              {roster.length} matching profiles. Role totals above are Geo
+              account counts; one person can hold multiple accounts or both
+              roles.
+            </p>
+            <div className="roster">
+              {roster.slice(0, limit).map((c) => (
+                <button key={c.id} onClick={() => onOpen("curator", c.id)}>
+                  <Avatar curator={c} />
+                  <span>
+                    <b>{c.name}</b>
+                    <small>
+                      {tab === "editors" ? "Editor" : "Member"}
+                      {c.identity !== "resolved"
+                        ? " · Profile not yet resolved"
+                        : ""}
+                    </small>
+                  </span>
+                  <ArrowUpRight size={15} />
+                </button>
+              ))}
+            </div>
+            {!roster.length && (
+              <p className="reader-empty">
+                No matching {tab} in the saved source.
+              </p>
+            )}
+            {roster.length > limit && (
+              <button
+                className="secondary"
+                onClick={() => setLimit((n) => n + 40)}
+              >
+                Show more {tab}
               </button>
-            ))}
-        </div>
-      )}
+            )}
+          </>
+        )}
+        {tab === "activity" && (
+          <>
+            <Timeline
+              events={local.slice(0, limit)}
+              snapshot={snapshot}
+              onOpen={onOpen}
+              showPeople
+            />
+            {local.length > limit && (
+              <button
+                className="secondary"
+                onClick={() => setLimit((n) => n + 40)}
+              >
+                Show more activity
+              </button>
+            )}
+          </>
+        )}
+        {tab === "proposals" && (
+          <>
+            <div className="compact-proposals">
+              {proposals.slice(0, limit).map((p) => (
+                <button key={p.id} onClick={() => onOpen("proposal", p.id)}>
+                  <FileText size={18} />
+                  <span>
+                    {p.name}
+                    <small>
+                      {proposalState(p)} · {ago(p.createdAt)}
+                    </small>
+                  </span>
+                  <ArrowUpRight size={15} />
+                </button>
+              ))}
+            </div>
+            {!proposals.length && (
+              <p className="reader-empty">
+                No proposals recorded for this space.
+              </p>
+            )}
+            {proposals.length > limit && (
+              <button
+                className="secondary"
+                onClick={() => setLimit((n) => n + 40)}
+              >
+                Show more proposals
+              </button>
+            )}
+          </>
+        )}
+      </section>
       <p className="data-note">
         <Info size={14} />
-        Counts describe the observed snapshot. Personal-space and unattributed
-        edits appear in a curator’s global activity.
+        Members and editors are source roles. Proposals include all saved
+        history; Activity follows your selected period.
       </p>
     </>
   );
@@ -831,6 +927,7 @@ function ProposalDetail({
           <span>Abstain</span>
         </div>
       </div>
+      <ProposalChanges key={p.id} proposal={p} />
       <h3 className="section-title">Proposal timeline</h3>
       <dl className="facts">
         <div>

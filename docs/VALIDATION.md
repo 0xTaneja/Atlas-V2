@@ -1,3 +1,17 @@
+# Latest QA validation — 2026-09-20
+
+The current QA changes are described in [QA-SEPTEMBER-20.md](QA-SEPTEMBER-20.md). The final release suite, including community-call attendance and the formatting follow-up, passed **122 tests, zero failures and zero skips** against a separate native Neo4j instance on port 7699. Browser checks cover desktop, 390px and 320px layouts, member/editor separation, follower sorting, multiple work tags, community-call evidence, proposal before/after values, retry/pagination, existing editor saves/conflicts and reduced motion. `npm run build` passes; the existing optional authentication bundle-size advisory remains.
+
+A read-only live-source check (`node --import tsx scripts/qa-source-check.ts`) verified the actual Geo schemas: 12 sampled dataset edits, 10 story/post edits, 18 explicit participant relationships and a proposal with 39 changed entities. All sampled history and proposal requests succeeded. Six sampled proposals had no fact-check relation changes; the classification path is tested with a source-shaped fixture, and the UI does not fabricate a match. Source sampling remains partial.
+
+The refreshed local preview was also checked without API fixtures: follower sorting, automatic work tags, the Crypto editor roster, and all 39 entities in a real Geo proposal opened successfully with no browser errors. A first-load People-link check was added to the browser runner.
+
+A factual refresh now contains **1,158 source records, 27,078 activity records and 671 proposals**. The default directory remains **423 records**. Twelve newly discovered records were placed in review. Existing directory/alias decisions and all private assessments were preserved; no cleanup classifier or historical traversal was run. Before-state and verification report: `data/runtime/qa-backups/2026-09-20T09-26-59.784Z/`.
+
+Release preflight confirmed Railway's Atlas-V2 service in Rushab's Projects uses this repository's `main` branch and the `/atlas` volume. Setup mode is off, the sync worker is enabled and the existing 30-minute interval is preserved. The production worker starts a sync immediately after launch; community-call attendance and typed-work enrichment therefore populate from Geo after deployment. This release requires no database migration, local snapshot import or new environment variables. Runtime backups, downloaded public source data and browser screenshots are ignored by Git. Earlier validation entries below are historical.
+
+---
+
 # Atlas curator workspace validation
 
 ## Debates, directory exclusion and visual refinement — 2026-09-17
@@ -47,7 +61,6 @@ The [revised graph](RELATIONSHIP-MAP.md) replaces tiny dots and overlapping bott
 The [targeted graph runner](../scripts/graph-check.ts) additionally checks source ownership, curator/context inspection, page changes, labels within the canvas, and clickable bottom contributions above the review dock across desktop, laptop, short-window and phone layouts. [Results](../artifacts/graph-check.json) and [review previews](RELATIONSHIP-MAP.md).
 
 The entry bundle is 122.86 KB gzip and CSS is 26.65 KB gzip. The existing deferred Privy chunk-size advisory remains. No rendering dependency was added. The source snapshot checksum matches the avatar-refresh backup. Original Atlas, account-cleanup decisions and real curator assessments are unchanged.
-
 
 ## Connected curator experience — 2026-09-10
 

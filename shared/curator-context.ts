@@ -1,5 +1,5 @@
 import type { Activity, Annotation, Curator, Snapshot } from "./model";
-import { citationKey, eventSpaces } from "./trace";
+import { citationKey, eventSpaces, proposalEvent } from "./trace";
 import { activityStatusFromLast, followerCount } from "./analytics";
 import { displayedTier } from "./model";
 
@@ -59,7 +59,10 @@ export function curatorContextIndex(snapshot: Snapshot, events: Activity[]) {
         seen.set(c.id, keys);
       }
     }
-  for (const e of snapshot.activities)
+  for (const e of [
+    ...snapshot.activities,
+    ...snapshot.proposals.map(proposalEvent),
+  ])
     for (const c of e.accountId ? (byAccount.get(e.accountId) ?? []) : []) {
       const row = data.get(c.id)!;
       if (

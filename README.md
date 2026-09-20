@@ -5,16 +5,16 @@ Atlas is a curator workspace for exploring the people, contributions and relatio
 ## Product
 
 - **Activity first:** an animated contribution overview with individual-person filters, 7-day through all-history windows, contribution mix, source inspection and saved public views. Debates are attributed to the accounts recording them in Geo.
-- **People:** visible filters, recent contributions by default, historical X followers, automatic activity labels, profile comparison and CSV exports.
+- **People:** visible filters, recent contributions by default, X / GitHub / LinkedIn follower sorting, automatic activity labels and multiple work tags, profile comparison and CSV exports.
 - **What changed?:** consecutive-period contribution comparisons with person/source drilldowns.
-- **Retention and milestones:** first-observed contribution cohorts, completed return windows and source-backed progress on individual profiles.
-- **Governance and space health:** proposal states, tallies, execution timing, direct Geo links, contribution concentration and participation comparisons.
+- **Milestones:** source-backed contribution progress on individual profiles.
+- **Governance and space health:** proposal states, tallies, execution timing, live proposed-data comparisons, full space windows with separate Members and Editors tabs, contribution concentration and participation comparisons.
 - **Editor reviews:** private classifications, linked stars/tiers, S1 Curator and Debater roles, optional source citations, ownership, priority and due dates. Revision checks and audit history protect saved work.
 - **Google/email access:** Privy authentication with server-verified identities and explicit editor invitations. Public browsing requires no login.
 
-Automatic Active / Inactive labels describe a 30-day observation rule, with Unknown for insufficient or stale data. They do not overwrite team assessments or establish a Sybil classification. Atlas writes its own reviews; it does not remove curators or submit governance changes to Geo. Email outreach is on hold.
+Automatic Active / Inactive labels describe a 90-day observation rule, with Unknown for insufficient or stale data. They do not overwrite team assessments or establish a Sybil classification. Atlas writes its own reviews; it does not remove curators or submit governance changes to Geo. Email outreach is on hold.
 
-See [the implementation checklist, metric definitions and analytics alignment](docs/ACTIVITY-ANALYTICS.md).
+See [the latest QA changes and tag rules](docs/QA-SEPTEMBER-20.md) and [metric definitions](docs/ACTIVITY-ANALYTICS.md).
 
 ## Stack
 
@@ -59,21 +59,21 @@ For an approved first import, `npm run migrate` preserves supplied legacy record
 
 Supply configuration through the process environment or a deployment secret manager. Do not commit credential files.
 
-| Variable | Purpose |
-| --- | --- |
-| `PRIVY_APP_ID` | Public Privy app identifier |
-| `PRIVY_APP_SECRET` | Server-only Privy secret |
-| `PRIVY_CLIENT_ID` | Optional public client identifier |
-| `ATLAS_EDITOR_EMAILS` | Exact invited, verified editor email addresses |
-| `ATLAS_EDITOR_WALLETS` | Compatibility invitations for existing signed-wallet API sessions |
-| `ATLAS_ORIGIN` | Exact browser origin for authentication and write checks |
-| `NEO4J_URI` | Database connection; local default `bolt://127.0.0.1:7688` |
-| `NEO4J_USER`, `NEO4J_PASSWORD` | Authenticated database credentials |
-| `PORT` | API port; default `4310` |
-| `ATLAS_SYNC_INTERVAL_MS` | Worker interval; default five minutes, minimum one minute |
-| `ATLAS_STORAGE_ROOT` | Persistent storage root; Railway volume mount `/atlas` |
-| `ATLAS_SETUP_MODE` | `true` closes the API during the initial private data restore |
-| `ATLAS_WORKER_ENABLED` | Enable the supervised production worker after restore verification |
+| Variable                       | Purpose                                                            |
+| ------------------------------ | ------------------------------------------------------------------ |
+| `PRIVY_APP_ID`                 | Public Privy app identifier                                        |
+| `PRIVY_APP_SECRET`             | Server-only Privy secret                                           |
+| `PRIVY_CLIENT_ID`              | Optional public client identifier                                  |
+| `ATLAS_EDITOR_EMAILS`          | Exact invited, verified editor email addresses                     |
+| `ATLAS_EDITOR_WALLETS`         | Compatibility invitations for existing signed-wallet API sessions  |
+| `ATLAS_ORIGIN`                 | Exact browser origin for authentication and write checks           |
+| `NEO4J_URI`                    | Database connection; local default `bolt://127.0.0.1:7688`         |
+| `NEO4J_USER`, `NEO4J_PASSWORD` | Authenticated database credentials                                 |
+| `PORT`                         | API port; default `4310`                                           |
+| `ATLAS_SYNC_INTERVAL_MS`       | Worker interval; default five minutes, minimum one minute          |
+| `ATLAS_STORAGE_ROOT`           | Persistent storage root; Railway volume mount `/atlas`             |
+| `ATLAS_SETUP_MODE`             | `true` closes the API during the initial private data restore      |
+| `ATLAS_WORKER_ENABLED`         | Enable the supervised production worker after restore verification |
 
 Privy login methods and allowed origins must be configured in its dashboard. An invited email must also be verified by the provider; signing in alone does not grant editor access. Removing an invitation revokes access on subsequent API requests. Google/email access does not prove ownership of a Geo profile or confer Geo permissions.
 

@@ -11,6 +11,33 @@ import { displayedTier, INTERNAL_ROLES, STATUS, TIERS } from "../shared/model";
 import { TOPICS } from "../shared/curator-context";
 import { geoSpaceUrl } from "../shared/spaces";
 import { Avatar, ago } from "./DataViews";
+import { followerCount } from "../shared/analytics";
+
+export function FollowerCounts({ curator }: { curator: Curator }) {
+  return (
+    <div className="follower-counts" aria-label="Follower counts">
+      {(
+        [
+          ["x", "X"],
+          ["github", "GitHub"],
+          ["linkedin", "LinkedIn"],
+        ] as const
+      ).map(([platform, name]) => {
+        const count = followerCount(curator, platform);
+        return (
+          <span
+            key={platform}
+            title={`${name}: ${count === null ? "unavailable" : count.toLocaleString() + " followers"}. Imported from the original Atlas; not a live count.`}
+          >
+            <small>{name}</small>
+            <b>{count === null ? "—" : count.toLocaleString()}</b>
+          </span>
+        );
+      })}
+      <small className="follower-provenance">Followers · imported counts</small>
+    </div>
+  );
+}
 
 export function TopicTag({ curator }: { curator: Curator }) {
   const topic = curator.profileContext?.topic;
@@ -99,9 +126,11 @@ export function SocialLinks({
 export function ReviewBadges({
   annotation,
   showRole = true,
+  labelStatus = false,
 }: {
   annotation?: Annotation;
   showRole?: boolean;
+  labelStatus?: boolean;
 }) {
   if (!annotation) return null;
   const tier = displayedTier(annotation);
@@ -112,6 +141,7 @@ export function ReviewBadges({
         style={{ "--mark": STATUS[annotation.status].color } as CSSProperties}
       >
         <i />
+        {labelStatus && "Review: "}
         {STATUS[annotation.status].label}
       </span>
       {tier && (

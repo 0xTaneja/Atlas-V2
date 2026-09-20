@@ -1,9 +1,10 @@
 import type { Activity, Curator, Proposal, Snapshot } from "./model";
 import { eventSpaces, proposalEvent } from "./trace";
 import { uniqueActivity } from "./contribution-story";
+import { communityCallsFor } from "./community-calls";
 
 export const DAY = 86400000;
-export const ACTIVITY_WINDOW = 30;
+export const ACTIVITY_WINDOW = 90;
 export type ActivityStatus = "active" | "inactive" | "unknown";
 export type AnalyticsFilters = {
   space: string;
@@ -63,6 +64,7 @@ export function activityStatusFromLast(
     !curator.accountIds.length
   )
     return "unknown";
+  if (communityCallsFor(curator, snapshot, now).length) return "active";
   const time = Date.parse(last ?? "");
   if (!Number.isFinite(time) || time > now) return "unknown";
   if (time >= now - ACTIVITY_WINDOW * DAY) return "active";
@@ -73,11 +75,28 @@ export function activityStatusFromLast(
     return "unknown";
   return "inactive";
 }
-export function followerCount(curator: Curator): number | null {
-  const count = curator.profileContext?.links.find(
-    (l) => l.platform === "x",
-  )?.followers;
+export type FollowerPlatform = "x" | "github" | "linkedin";
+export function followerCount(
+  curator: Curator,
+  platform: FollowerPlatform = "x",
+): number | null {
+  const count =
+    curator.profileContext?.followers?.[platform] ??
+    curator.profileContext?.links.find((l) => l.platform === platform)
+      ?.followers;
   return count != null && Number.isFinite(count) && count >= 0 ? count : null;
+}
+/** Missing counts stay last in both directions; a recorded zero is a real value. */
+export function compareFollowers(
+  a: Curator,
+  b: Curator,
+  platform: FollowerPlatform,
+  direction: "asc" | "desc",
+) {
+  const x = followerCount(a, platform),
+    y = followerCount(b, platform);
+  if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+  return direction === "asc" ? x - y : y - x;
 }
 export function proposalStatus(p: Proposal, now = Date.now()) {
   if (p.executedAt && Date.parse(p.executedAt) <= now) return "Executed";

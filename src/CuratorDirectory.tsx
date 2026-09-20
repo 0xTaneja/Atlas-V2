@@ -1,3 +1,5 @@
+import ActivityTags from "./ActivityTags";
+import { activityTags, ACTIVITY_TAGS } from "../shared/activity-tags";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownToLine,
@@ -33,6 +35,7 @@ import {
   RatingStars,
   ReviewBadges,
   SocialLinks,
+  FollowerCounts,
   TopicTag,
 } from "./CuratorContext";
 import TraceDialog from "./TraceDialog";
@@ -40,6 +43,7 @@ import { ActivityRibbon } from "./ContributionStory";
 import {
   activityStatus,
   followerCount,
+  compareFollowers,
   snapshotTime,
 } from "../shared/analytics";
 import { indexActivity } from "../shared/trace";
@@ -70,6 +74,7 @@ export default function CuratorDirectory({
     skill: initialSkill,
     space: initialSpace,
   });
+  const [activityTag, setActivityTag] = useState("");
   const [period, setPeriod] = useState<ActivityPeriod | null>(null);
   useEffect(() => {
     setFilters((f) => ({ ...f, space: initialSpace }));
@@ -125,21 +130,47 @@ export default function CuratorDirectory({
   const rows = useMemo(
     () =>
       filterCurators(snapshot, index, filters, annotations, editor)
+        .filter(
+          (c) =>
+            !activityTag ||
+            activityTags(
+              c,
+              c.accountIds.flatMap((id) => allActivity.get(id) ?? []),
+              snapshot,
+            ).some((t) => t.id === activityTag),
+        )
         .filter((c) => !period || index.get(c.id)!.events.length > 0)
         .sort((a, b) => {
           const aa = index.get(a.id)!,
             bb = index.get(b.id)!;
           return (
-            (sort === "name"
-              ? 0
-              : sort === "contributions"
-                ? bb.events.length - aa.events.length
-                : (bb.last ?? "").localeCompare(aa.last ?? "")) ||
+            (sort.startsWith("followers:")
+              ? compareFollowers(
+                  a,
+                  b,
+                  sort.split(":")[1] as "x" | "github" | "linkedin",
+                  sort.endsWith(":asc") ? "asc" : "desc",
+                )
+              : sort === "name"
+                ? 0
+                : sort === "contributions"
+                  ? bb.events.length - aa.events.length
+                  : (bb.last ?? "").localeCompare(aa.last ?? "")) ||
             a.name.localeCompare(b.name) ||
             a.id.localeCompare(b.id)
           );
         }),
-    [snapshot, index, filters, annotations, editor, sort, period],
+    [
+      snapshot,
+      index,
+      filters,
+      annotations,
+      editor,
+      sort,
+      period,
+      activityTag,
+      allActivity,
+    ],
   );
   useEffect(() => setPage(0), [filters, sort, period]);
   useEffect(() => {
@@ -152,8 +183,12 @@ export default function CuratorDirectory({
     .map((id) => snapshot.curators.find((c) => c.id === id))
     .filter(Boolean) as Curator[];
   const set = (key: keyof DirectoryFilters, value: string) => {
-    if (key === "directory") setPeriod(null);
-    setFilters((f) => ({ ...f, [key]: value }));
+    if (key === "directory" || key === "activityStatus") setPeriod(null);
+    setFilters((f) => ({
+      ...f,
+      [key]: value,
+      ...(key === "activityStatus" && value ? { activity: "all" } : {}),
+    }));
   };
   const activeFilters = Object.entries(filters).filter(
     ([key, value]) =>
@@ -186,6 +221,8 @@ export default function CuratorDirectory({
       "Last observed",
       "Automatic activity status",
       "X followers (historical)",
+      "GitHub followers (historical)",
+      "LinkedIn followers (historical)",
       ...(editor
         ? [
             "Classification",
@@ -215,7 +252,9 @@ export default function CuratorDirectory({
           context.events.length,
           context.last,
           statusFor(c),
-          followerCount(c),
+          ...(["x", "github", "linkedin"] as const).map((p) =>
+            followerCount(c, p),
+          ),
           ...(editor
             ? [
                 a?.status ?? "new",
@@ -285,7 +324,10 @@ export default function CuratorDirectory({
           onClick={() => setShowFilters((v) => !v)}
         >
           <SlidersHorizontal size={14} />
-          Filters {activeFilters.length > 0 && <b>{activeFilters.length}</b>}
+          Filters{" "}
+          {(activeFilters.length > 0 || activityTag) && (
+            <b>{activeFilters.length + (activityTag ? 1 : 0)}</b>
+          )}
         </button>
         <button className="secondary directory-export" onClick={exportRows}>
           <ArrowDownToLine size={14} />
@@ -357,18 +399,30 @@ export default function CuratorDirectory({
           ])}
           {filterSelect("activityStatus", "Automatic activity status", [
             ["", "Every activity status"],
-            ["active", "Active · last 30 days"],
+            ["active", "Active · last 90 days"],
             ["inactive", "Inactive · no recent observations"],
             ["unknown", "Unknown · insufficient history"],
           ])}
-          {filterSelect("followers", "X followers · historical", [
-            ["", "Any follower count"],
-            ["100", "100+ followers"],
-            ["1000", "1,000+ followers"],
-            ["10000", "10,000+ followers"],
-            ["100000", "100,000+ followers"],
-            ["unknown", "Not available"],
-          ])}
+          <label className="directory-filter-field">
+            <span>Activity tag</span>
+            <select
+              aria-label="Filter by activity tag"
+              value={activityTag}
+              onChange={(e) => {
+                setActivityTag(e.target.value);
+                setFilters((f) => ({ ...f, activity: "all" }));
+                setPeriod(null);
+                setPage(0);
+              }}
+            >
+              <option value="">Every activity tag</option>
+              {Object.entries(ACTIVITY_TAGS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           {editor && (
             <>
               {filterSelect("status", "Classification", [
@@ -404,8 +458,14 @@ export default function CuratorDirectory({
           )}
         </div>
       )}
-      {!!activeFilters.length && (
+      {(!!activeFilters.length || !!activityTag) && (
         <div className="directory-active-filters">
+          {activityTag && (
+            <button onClick={() => setActivityTag("")}>
+              {ACTIVITY_TAGS[activityTag as keyof typeof ACTIVITY_TAGS]}{" "}
+              <X size={11} />
+            </button>
+          )}
           {activeFilters.map(([key, value]) => (
             <button
               key={key}
@@ -425,7 +485,12 @@ export default function CuratorDirectory({
               <X size={11} />
             </button>
           ))}
-          <button onClick={() => setFilters(emptyDirectoryFilters)}>
+          <button
+            onClick={() => (
+              setFilters(emptyDirectoryFilters),
+              setActivityTag("")
+            )}
+          >
             Clear filters
           </button>
         </div>
@@ -451,6 +516,20 @@ export default function CuratorDirectory({
             <option value="recent">Recent contributions</option>
             <option value="contributions">Contributions in window</option>
             <option value="name">Name</option>
+            {[
+              ["x", "X"],
+              ["github", "GitHub"],
+              ["linkedin", "LinkedIn"],
+            ].map(([key, name]) => (
+              <optgroup key={key} label={`${name} followers`}>
+                <option value={`followers:${key}:desc`}>
+                  {name} followers · Highest first
+                </option>
+                <option value={`followers:${key}:asc`}>
+                  {name} followers · Lowest first
+                </option>
+              </optgroup>
+            ))}
           </select>
         </label>
       </div>
@@ -521,32 +600,16 @@ export default function CuratorDirectory({
               </div>
               {editor && (
                 <div className="person-review">
-                  <ReviewBadges annotation={a} showRole />
+                  <ReviewBadges annotation={a} showRole labelStatus />
                   <RatingStars rating={a?.rating ?? 0} />
                 </div>
               )}
-              <div className="person-status-line">
-                <span
-                  className={`auto-status is-${statusFor(c)}`}
-                  title="Automatic: a recorded contribution in the last 30 days is Active. Older activity with a fresh source is Inactive; missing or stale data is Unknown. This is separate from private risk assessments."
-                >
-                  {statusFor(c) === "active"
-                    ? "Active"
-                    : statusFor(c) === "inactive"
-                      ? "Inactive"
-                      : "Activity unknown"}
-                  <small>auto</small>
-                </span>
-                <span
-                  className="follower-count"
-                  title="X follower count imported from the original Atlas; not refreshed from X."
-                >
-                  {followerCount(c) === null
-                    ? "X followers unavailable"
-                    : `${followerCount(c)!.toLocaleString()} X followers`}
-                  <small>historical</small>
-                </span>
-              </div>
+              <ActivityTags
+                curator={c}
+                events={c.accountIds.flatMap((id) => allActivity.get(id) ?? [])}
+                snapshot={snapshot}
+              />
+              <FollowerCounts curator={c} />
               <div className="person-activity">
                 <span>
                   <i className={context.events.length ? "has-events" : ""} />
@@ -579,7 +642,10 @@ export default function CuratorDirectory({
           <p>Try another name, skill, category, or space.</p>
           <button
             className="secondary"
-            onClick={() => setFilters(emptyDirectoryFilters)}
+            onClick={() => (
+              setFilters(emptyDirectoryFilters),
+              setActivityTag("")
+            )}
           >
             Reset filters
           </button>

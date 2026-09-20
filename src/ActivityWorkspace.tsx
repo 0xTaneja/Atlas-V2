@@ -23,7 +23,6 @@ import { activityLabel, citationKey, eventSpaces } from "../shared/trace";
 import {
   buildAnalytics,
   changeLabels,
-  contributionCohorts,
   curatorMilestones,
   defaultAnalyticsFilters,
   governanceReport,
@@ -45,11 +44,10 @@ import { DirectoryPulse, ActivityRibbon } from "./ContributionStory";
 import TraceDialog from "./TraceDialog";
 
 export type AnalyticsView =
-  "activity" | "changes" | "retention" | "governance" | "health" | "milestones";
+  "activity" | "changes" | "governance" | "health" | "milestones";
 const tabs: [AnalyticsView, string][] = [
   ["activity", "Overview"],
   ["changes", "What changed?"],
-  ["retention", "Contribution retention"],
   ["milestones", "Milestones"],
   ["governance", "Governance"],
   ["health", "Space health"],
@@ -145,13 +143,6 @@ export default function ActivityWorkspace({
   const governance = useMemo(
     () => governanceReport(snapshot, data, days, filters.space),
     [snapshot, data, days, filters.space],
-  );
-  const cohorts = useMemo(
-    () =>
-      contributionCohorts(data.rows, data.asOf).filter(
-        (c) => !days || Date.parse(c.week) + 7 * DAY > data.start,
-      ),
-    [data, days],
   );
   const health = useMemo(
     () =>
@@ -793,117 +784,6 @@ export default function ActivityWorkspace({
           />
         </>
       )}
-      {view === "retention" && (
-        <>
-          <InsightIntro
-            eyebrow="CONTRIBUTION RETENTION"
-            title="Who keeps contributing?"
-            detail="Group people by their first observed matching contribution. Follow whether they contribute again in weeks 1, 4, 8 and 12. This measures contribution return, not signup or browsing retention."
-          />
-          <div className="insight-callout">
-            <CalendarDays size={18} />
-            <p>
-              Only finished return windows enter a percentage. Week 1 is days
-              7–13 after the first observed contribution; week 4 is days 28–34.
-              Missing history can change both the starting date and return
-              counts.
-            </p>
-          </div>
-          <section className="insight-panel">
-            <div className="insight-table-scroll">
-              <table className="insight-table retention-table">
-                <thead>
-                  <tr>
-                    <th>First observed week</th>
-                    <th>Contributors</th>
-                    {[1, 4, 8, 12].map((w) => (
-                      <th key={w}>Week {w}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {cohorts.slice(0, limit).map((c) => (
-                    <tr key={c.week}>
-                      <th>{date(c.week)}</th>
-                      <td>
-                        <button
-                          onClick={() =>
-                            setDrill({
-                              title: `First observed · ${date(c.week)}`,
-                              detail:
-                                "The first contribution recorded for these people, within the selected space and action type.",
-                              people: c.people,
-                            })
-                          }
-                        >
-                          {c.people.length}
-                        </button>
-                      </td>
-                      {c.windows.map((w) => (
-                        <td key={w.week}>
-                          <button
-                            className="retention-cell"
-                            disabled={!w.eligible.length}
-                            style={
-                              {
-                                "--retention": w.eligible.length
-                                  ? w.returned.length / w.eligible.length
-                                  : 0,
-                              } as React.CSSProperties
-                            }
-                            onClick={() =>
-                              setDrill({
-                                title: `Week ${w.week} · ${date(c.week)}`,
-                                detail: `${w.returned.length} returned / ${w.eligible.length} eligible. ${w.pending} still awaiting a complete observation window. The list contains the returned contributors.`,
-                                people: w.returned,
-                              })
-                            }
-                          >
-                            <strong>
-                              {w.eligible.length
-                                ? `${Math.round((100 * w.returned.length) / w.eligible.length)}%`
-                                : "—"}
-                            </strong>
-                            <small>
-                              {w.eligible.length
-                                ? `${w.returned.length} / ${w.eligible.length}`
-                                : "Not mature"}
-                              {w.pending ? ` · ${w.pending} pending` : ""}
-                            </small>
-                          </button>
-                          <button
-                            className="cohort-denominator"
-                            disabled={!w.eligible.length}
-                            aria-label={`Inspect eligible contributors for ${c.week} week ${w.week}`}
-                            onClick={() =>
-                              setDrill({
-                                title: `Eligible contributors · week ${w.week}`,
-                                detail:
-                                  "All contributors with a finished return window, whether or not a return was observed.",
-                                people: w.eligible,
-                              })
-                            }
-                          >
-                            Inspect eligible
-                          </button>
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {!cohorts.length && (
-              <SmallEmpty text="No first-observed contribution cohorts in this window." />
-            )}
-            <More
-              total={cohorts.length}
-              limit={limit}
-              onMore={() => setLimit((n) => n + 30)}
-            />
-          </section>
-        </>
-      )}
       {view === "milestones" && (
         <>
           <InsightIntro
@@ -1186,7 +1066,7 @@ export default function ActivityWorkspace({
           ending at the source snapshot. “All history” expands the contribution
           stream; comparisons still use 90 days. Backfilled records can revise
           history. First observed is not the date someone joined. Active /
-          Inactive describes a 30-day observation rule; source gaps and stale
+          Inactive describes a 90-day observation rule; source gaps and stale
           snapshots remain visible.
         </p>
         <button className="text-link" onClick={onCoverage}>

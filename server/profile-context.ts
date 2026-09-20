@@ -64,9 +64,9 @@ export function withProfileContext(
       const row = byId.get(c.legacyIds[0]);
       if (!row) return c;
       const links: NonNullable<Curator["profileContext"]>["links"] = [];
+      const counts: Partial<Record<"x" | "github" | "linkedin", number>> = {};
       for (const platform of ["x", "github", "linkedin"] as const) {
         const url = publicSocialUrl(row.socialLinks?.[platform], platform);
-        if (!url) continue;
         const followers =
           row[
             platform === "github"
@@ -75,6 +75,13 @@ export function withProfileContext(
                 ? "liFollowers"
                 : "xFollowers"
           ];
+        if (
+          typeof followers === "number" &&
+          Number.isFinite(followers) &&
+          followers >= 0
+        )
+          counts[platform] = followers;
+        if (!url) continue;
         links.push({
           platform,
           url,
@@ -93,6 +100,7 @@ export function withProfileContext(
             ? { topic: row.theme.trim() }
             : {}),
           links,
+          followers: counts,
         },
       };
     }),

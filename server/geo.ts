@@ -1,3 +1,5 @@
+import { enrichProposalWork } from "./proposal-work";
+import { syncCommunityCalls } from "./community-calls";
 import {
   GEO_ENDPOINT,
   NETWORK,
@@ -471,11 +473,16 @@ export async function syncGeo(previous: Snapshot, links: IdentityLink[]) {
   await safe("Debates, comments and rankings", () =>
     syncSemanticActivity(next),
   );
+  await safe("Proposal work types", () => enrichProposalWork(next));
+  await safe("Community calls", () => syncCommunityCalls(next).then(() => {}));
   ensureActivityActors(next);
   const previousEvents = new Map(previous.activities.map((e) => [e.id, e]));
   for (const event of next.activities) {
     const known = previousEvents.get(event.id);
     if (event.id.startsWith("edit:") && known) {
+      event.workTypes = [
+        ...new Set([...(known.workTypes ?? []), ...(event.workTypes ?? [])]),
+      ];
       if (known.spaceIds?.length && !event.spaceIds?.length) {
         event.spaceIds = known.spaceIds;
         event.spaceId = known.spaceId;
@@ -496,6 +503,16 @@ export async function syncGeo(previous: Snapshot, links: IdentityLink[]) {
     }
   }
   next.activities.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+  const priorProposals = new Map(
+    previous.proposals.map((p) => [`${p.id}:${p.version}`, p]),
+  );
+  for (const p of next.proposals)
+    p.workTypes = [
+      ...new Set([
+        ...(priorProposals.get(`${p.id}:${p.version}`)?.workTypes ?? []),
+        ...(p.workTypes ?? []),
+      ]),
+    ];
   next.proposals.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   next.fetchedAt = new Date().toISOString();
   return { snapshot: next, accounts };

@@ -1,3 +1,4 @@
+import { readProposalContent, ProposalContentError } from "./proposal-content";
 import express, { type ErrorRequestHandler } from "express";
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
@@ -93,6 +94,26 @@ app.get("/api/world", async (_req, res) => {
   }
   // Only the factual snapshot is public. Migration annotations and review records never enter this response.
   res.json(await addProfileContext(snapshot));
+});
+app.get("/api/proposals/:id/content", async (req, res) => {
+  try {
+    res.json(
+      await readProposalContent({
+        id: req.params.id,
+        spaceId: req.query.spaceId,
+        ...(req.query.cursor === undefined ? {} : { cursor: req.query.cursor }),
+      }),
+    );
+  } catch (e) {
+    res
+      .status(e instanceof ProposalContentError ? e.status : 502)
+      .json({
+        error:
+          e instanceof ProposalContentError
+            ? e.message
+            : "Could not load the proposed data.",
+      });
+  }
 });
 app.get("/api/session", async (req, res) => {
   try {

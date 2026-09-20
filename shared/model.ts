@@ -42,6 +42,7 @@ export interface Curator {
   /** Public profile context retained from the original Atlas, joined only by legacy row ID. */
   profileContext?: {
     source: "Original Atlas";
+    followers?: Partial<Record<"x" | "github" | "linkedin", number>>;
     topic?: string;
     links: {
       platform: "x" | "github" | "linkedin";
@@ -72,6 +73,7 @@ export interface Activity {
   kind: ActivityKind;
   spaceIds?: string[];
   entityIds?: string[];
+  workTypes?: ("injection" | "dataset" | "fact-check")[];
   observedKinds?: ("comment" | "ranking" | "debate")[];
   occurredAt: string;
   title: string;
@@ -80,6 +82,7 @@ export interface Activity {
   attribution: "source" | "unknown";
 }
 export interface Proposal {
+  workTypes?: ("injection" | "dataset" | "fact-check")[];
   id: string;
   spaceId: string;
   accountId: string;
@@ -155,6 +158,33 @@ export interface Snapshot {
     detail: string;
   }[];
   syncErrors: string[];
+  /** Public Geo attendance, kept separate from authored contributions. */
+  communityCalls?: CommunityCall[];
+  debateParticipation?: {
+    relationId: string;
+    accountId: string;
+    entityId: string;
+    spaceId: string;
+    recordedAt: string;
+  }[];
+}
+export interface CommunityCall {
+  id: string;
+  spaceId: string;
+  seriesId: string;
+  eventIds: string[];
+  name: string;
+  /** Original occurrence slot used by Geo's attendance API, not entity creation. */
+  startsAt: string;
+  checkedAt: string | null;
+  state: "available" | "unavailable";
+  ended: boolean;
+  attendees: {
+    accountId: string;
+    firstJoinedAt: string;
+    lastLeftAt: string | null;
+    sessionCount: number;
+  }[];
 }
 export interface Session {
   role: "visitor" | "curator" | "editor";

@@ -300,7 +300,9 @@ test("automatic activity labels preserve unknown states and never assign risk", 
   const c = curator("a"),
     s = snapshot([event("recent", 1)]);
   assert.equal(activityStatus(c, s.activities, s, now), "active");
-  const old = snapshot([event("old", 45)]);
+  const old = snapshot([event("old", 91)]);
+  assert.equal(activityStatus(c, [event("boundary", 90)], s, now), "active");
+  assert.equal(activityStatus(c, [event("in-window", 45)], s, now), "active");
   assert.equal(activityStatus(c, old.activities, old, now), "inactive");
   assert.equal(activityStatus(c, [], s, now), "unknown");
   assert.equal(

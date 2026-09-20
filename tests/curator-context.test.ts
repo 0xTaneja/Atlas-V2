@@ -86,6 +86,7 @@ test("legacy profile enrichment joins exact IDs, preserves records and exposes o
   assert.deepEqual(result.curators[0].profileContext, {
     source: "Original Atlas",
     topic: "Research & Science",
+    followers: { github: 7 },
     links: [
       {
         platform: "github",

@@ -19,6 +19,10 @@ const eventSchema = z
     ]),
     spaceIds: z.array(id).max(100).optional(),
     entityIds: z.array(id).max(500).optional(),
+    workTypes: z
+      .array(z.enum(["injection", "dataset", "fact-check"]))
+      .max(3)
+      .optional(),
     observedKinds: z
       .array(z.enum(["comment", "ranking", "debate"]))
       .max(3)
@@ -32,6 +36,10 @@ const eventSchema = z
   .strict();
 const proposalSchema = z
   .object({
+    workTypes: z
+      .array(z.enum(["injection", "dataset", "fact-check"]))
+      .max(3)
+      .optional(),
     id,
     spaceId: id,
     accountId: id,
