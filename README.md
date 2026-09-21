@@ -33,6 +33,8 @@ The source builds without the operational dataset or downloaded avatars. The rep
 
 ## Run the workspace
 
+Starting from a fresh clone? Follow the [step-by-step local setup guide](docs/LOCAL-SETUP.md) for dependencies, Docker or native Neo4j, the approved data import, editor login and troubleshooting.
+
 Install the native Neo4j distribution and provision the existing private dataset using the [database/access guide](docs/AUTH-SETUP.md) and [data guide](data/README.md). No reset is needed for an existing workspace.
 
 In one terminal:
@@ -104,6 +106,7 @@ The production application needs the built client, supervised API and worker pro
 
 ## Documentation
 
+- [Local setup for a fresh clone](docs/LOCAL-SETUP.md)
 - [Architecture and data boundaries](docs/ARCHITECTURE.md)
 - [Google/email and native database setup](docs/AUTH-SETUP.md)
 - [Operational data handoff](data/README.md)
