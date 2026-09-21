@@ -1567,3 +1567,54 @@
   gap: 8px;
   font-size: 12px;
 }
+
+/* Change-state colours. Each state has ink (text), tint (chip background) and bar
+ * (graphics). Ink on tint and ink on the card surface pass WCAG AA (4.5:1); bars pass
+ * 3:1 on the surface. Meaning is always paired with an icon and a label. Raspberry stays
+ * reserved for actions and selection. */
+.atlas-trace.product-workspace {
+  --state-increased-ink: #1f6b4a;
+  --state-increased-tint: #e3f0e8;
+  --state-increased-bar: #3d9a6b;
+  --state-decreased-ink: #8a5a1f;
+  --state-decreased-tint: #f7ecd9;
+  --state-decreased-bar: #b47a1c;
+  --state-first-observed-ink: #255f86;
+  --state-first-observed-tint: #e1eef6;
+  --state-first-observed-bar: #3b86b5;
+  --state-returned-ink: #4f4a8f;
+  --state-returned-tint: #ebeaf6;
+  --state-returned-bar: #7a74c4;
+  --state-quieter-ink: #4f5f66;
+  --state-quieter-tint: #e8ecee;
+  --state-quieter-bar: #75858c;
+  --state-steady-ink: #4f5f66;
+  --state-steady-tint: #e8ecee;
+  --state-steady-bar: #75858c;
+}
+.atlas-trace.product-workspace [data-state="increased"] {
+  --s-ink: var(--state-increased-ink);
+  --s-tint: var(--state-increased-tint);
+  --s-bar: var(--state-increased-bar);
+}
+.atlas-trace.product-workspace [data-state="decreased"] {
+  --s-ink: var(--state-decreased-ink);
+  --s-tint: var(--state-decreased-tint);
+  --s-bar: var(--state-decreased-bar);
+}
+.atlas-trace.product-workspace [data-state="first-observed"] {
+  --s-ink: var(--state-first-observed-ink);
+  --s-tint: var(--state-first-observed-tint);
+  --s-bar: var(--state-first-observed-bar);
+}
+.atlas-trace.product-workspace [data-state="returned"] {
+  --s-ink: var(--state-returned-ink);
+  --s-tint: var(--state-returned-tint);
+  --s-bar: var(--state-returned-bar);
+}
+.atlas-trace.product-workspace [data-state="quieter"],
+.atlas-trace.product-workspace [data-state="steady"] {
+  --s-ink: var(--state-quieter-ink);
+  --s-tint: var(--state-quieter-tint);
+  --s-bar: var(--state-quieter-bar);
+}
