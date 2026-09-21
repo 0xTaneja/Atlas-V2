@@ -461,3 +461,99 @@ export function spaceHealth(snapshot: Snapshot, analytics: Analytics) {
         b.current - a.current || a.space.name.localeCompare(b.space.name),
     );
 }
+
+/** Rolling windows end at the snapshot time, so "today" means the 24 hours ending at
+ * the last observed source data. These are contributors, not visitors or sessions. */
+export const ENGAGEMENT_WINDOWS = [1, 7, 30] as const;
+export type EngagementTile = {
+  days: number;
+  people: string[];
+  actions: number;
+  previousPeople: number;
+};
+export type EngagementBucket = {
+  start: number;
+  end: number;
+  people: number;
+  actions: number;
+};
+
+/** People are canonical directory records with at least one attributed action. */
+function bucketEvents(
+  analytics: Analytics,
+  size: number,
+  count: number,
+): EngagementBucket[] {
+  const people = Array.from({ length: count }, () => new Set<string>());
+  const actions = new Array<number>(count).fill(0);
+  for (const e of analytics.history) {
+    const age = analytics.asOf - Date.parse(e.occurredAt);
+    const owner = e.accountId ? analytics.owners.get(e.accountId) : null;
+    if (!owner || !(age >= 0)) continue;
+    const index = age === 0 ? 0 : Math.ceil(age / (size * DAY)) - 1;
+    if (index >= count) continue;
+    people[index].add(owner.id);
+    actions[index] += 1;
+  }
+  return people
+    .map((ids, index) => ({
+      start: analytics.asOf - (index + 1) * size * DAY,
+      end: analytics.asOf - index * size * DAY,
+      people: ids.size,
+      actions: actions[index],
+    }))
+    .reverse();
+}
+
+/** Engagement figures derived from `buildAnalytics`, so identity, alias, filter and
+ * time rules are inherited rather than reimplemented. Windows use `(start, end]`. */
+export function engagementStats(analytics: Analytics) {
+  const tiles: EngagementTile[] = ENGAGEMENT_WINDOWS.map((days) => {
+    const start = analytics.asOf - days * DAY,
+      previousStart = start - days * DAY;
+    const current = new Set<string>(),
+      previous = new Set<string>();
+    let actions = 0;
+    for (const e of analytics.history) {
+      const time = Date.parse(e.occurredAt);
+      const owner = e.accountId ? analytics.owners.get(e.accountId) : null;
+      if (!owner) continue;
+      if (time > start) {
+        current.add(owner.id);
+        actions += 1;
+      } else if (time > previousStart) previous.add(owner.id);
+    }
+    return {
+      days,
+      people: [...current],
+      actions,
+      previousPeople: previous.size,
+    };
+  });
+  const states = {} as Record<PersonActivity["change"], number>;
+  for (const key of Object.keys(changeLabels) as PersonActivity["change"][])
+    states[key] = 0;
+  for (const row of analytics.rows) states[row.change] += 1;
+  const month = tiles.find((t) => t.days === 30)!;
+  const dailyDays = Math.min(analytics.comparisonDays, 90),
+    weeklyCount = Math.min(
+      Math.max(Math.ceil(analytics.comparisonDays / 7), 4),
+      52,
+    );
+  return {
+    tiles,
+    daily: bucketEvents(analytics, 1, dailyDays),
+    weekly: bucketEvents(analytics, 7, weeklyCount),
+    states,
+    directoryPeople: analytics.rows.length,
+    monthShare: analytics.rows.length
+      ? month.people.length / analytics.rows.length
+      : null,
+  };
+}
+export type EngagementStats = ReturnType<typeof engagementStats>;
+
+/** Null when there is no earlier figure to compare with, never a division by zero. */
+export function percentChange(current: number, previous: number) {
+  return previous > 0 ? ((current - previous) / previous) * 100 : null;
+}
