@@ -1455,7 +1455,11 @@ function PeopleDrill({
   return (
     <div className="insight-people">
       {rows.slice(0, limit).map((row) => (
-        <button key={row.curator.id} onClick={() => onCurator(row.curator.id)}>
+        <button
+          key={row.curator.id}
+          className="insight-person"
+          onClick={() => onCurator(row.curator.id)}
+        >
           <Avatar curator={row.curator} />
           <span>
             <strong>{row.curator.name}</strong>
