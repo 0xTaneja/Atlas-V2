@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
+import { LazyMotion, MotionConfig, domAnimation } from "motion/react";
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -25,6 +26,7 @@ import {
   changeLabels,
   curatorMilestones,
   defaultAnalyticsFilters,
+  engagementStats,
   governanceReport,
   proposalStatus,
   spaceHealth,
@@ -42,6 +44,7 @@ import { geoProposalUrl } from "../shared/spaces";
 import { Avatar, ago, date, download, eventIcon } from "./DataViews";
 import { DirectoryPulse, ActivityRibbon } from "./ContributionStory";
 import TraceDialog from "./TraceDialog";
+import EngagementStats from "./EngagementStats";
 
 export type AnalyticsView =
   "activity" | "changes" | "governance" | "health" | "milestones";
@@ -95,7 +98,20 @@ type Drill = {
 const count = (n: number) => n.toLocaleString();
 const delta = (a: number, b: number) => `${a > b ? "+" : ""}${count(a - b)}`;
 
-export default function ActivityWorkspace({
+/** One motion setup for the whole workspace. Reduced-motion users get no movement. */
+export default function ActivityWorkspace(
+  props: ComponentProps<typeof ActivityWorkspaceBody>,
+) {
+  return (
+    <LazyMotion features={domAnimation} strict>
+      <MotionConfig reducedMotion="user">
+        <ActivityWorkspaceBody {...props} />
+      </MotionConfig>
+    </LazyMotion>
+  );
+}
+
+function ActivityWorkspaceBody({
   snapshot,
   days,
   view,
@@ -140,6 +156,7 @@ export default function ActivityWorkspace({
       ),
     [snapshot, days, filters, view],
   );
+  const engagement = useMemo(() => engagementStats(data), [data]);
   const governance = useMemo(
     () => governanceReport(snapshot, data, days, filters.space),
     [snapshot, data, days, filters.space],
@@ -693,6 +710,21 @@ export default function ActivityWorkspace({
             eyebrow="WHAT CHANGED?"
             title="See the movement behind the numbers."
             detail={`Compare the latest ${data.comparisonDays} days with the preceding ${data.comparisonDays}. These are changes in observed activity, not notifications of new data arriving.`}
+          />
+          <EngagementStats
+            stats={engagement}
+            rows={data.rows}
+            comparisonDays={data.comparisonDays}
+            asOf={data.asOf}
+            stale={data.stale}
+            activeState={change}
+            onState={(state) => {
+              setChange(state);
+              setLimit(30);
+            }}
+            onPeople={({ title, detail, people }) =>
+              setDrill({ title, detail, people })
+            }
           />
           <div className="change-controls">
             <SearchField
