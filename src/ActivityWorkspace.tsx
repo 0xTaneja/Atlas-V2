@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState, type ComponentProps } from "react";
-import { LazyMotion, MotionConfig, domAnimation } from "motion/react";
+import {
+  AnimatePresence,
+  LazyMotion,
+  MotionConfig,
+  domAnimation,
+  m,
+} from "motion/react";
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -28,6 +34,7 @@ import {
   defaultAnalyticsFilters,
   engagementStats,
   governanceReport,
+  percentChange,
   proposalStatus,
   spaceHealth,
   snapshotTime,
@@ -45,6 +52,9 @@ import { Avatar, ago, date, download, eventIcon } from "./DataViews";
 import { DirectoryPulse, ActivityRibbon } from "./ContributionStory";
 import TraceDialog from "./TraceDialog";
 import EngagementStats from "./EngagementStats";
+import AnimatedNumber from "./AnimatedNumber";
+import { stateIcon } from "./changeStates";
+import { enter, spring, stagger } from "./motion";
 
 export type AnalyticsView =
   "activity" | "changes" | "governance" | "health" | "milestones";
@@ -646,6 +656,7 @@ function ActivityWorkspaceBody({
               {changes.slice(0, 3).map((row) => (
                 <button
                   className="change-preview"
+                  data-state={row.change}
                   key={row.curator.id}
                   onClick={() =>
                     setDrill(changeDrill(row, data.comparisonDays))
@@ -655,6 +666,9 @@ function ActivityWorkspaceBody({
                   <span>
                     <strong>{row.curator.name}</strong>
                     <small>
+                      <i className="change-preview-dot" aria-hidden="true">
+                        {stateIcon(row.change, 11)}
+                      </i>
                       {changeLabels[row.change]} · {row.previous.length} →{" "}
                       {row.current.length}
                     </small>
@@ -751,60 +765,22 @@ function ActivityWorkspaceBody({
             </select>
           </div>
           <div className="change-grid">
-            {changes.slice(0, limit).map((row) => (
-              <article
-                className={`change-card change-${row.change}`}
-                key={row.curator.id}
-              >
-                <div className="change-person">
-                  <Avatar curator={row.curator} />
-                  <button onClick={() => onCurator(row.curator.id)}>
-                    {row.curator.name}
-                    <ArrowUpRight size={14} />
-                  </button>
-                  <span>{changeLabels[row.change]}</span>
-                </div>
-                <div className="change-comparison">
-                  <div>
-                    <small>Previous {data.comparisonDays} days</small>
-                    <strong>{count(row.previous.length)}</strong>
-                    <span>{row.previousDays} active days</span>
-                  </div>
-                  <ArrowRight size={22} />
-                  <div>
-                    <small>Latest {data.comparisonDays} days</small>
-                    <strong>{count(row.current.length)}</strong>
-                    <span>{row.activeDays} active days</span>
-                  </div>
-                </div>
-                <ActivityRibbon
-                  events={row.current}
+            <AnimatePresence mode="popLayout">
+              {changes.slice(0, limit).map((row, i) => (
+                <ChangeCard
+                  key={row.curator.id}
+                  row={row}
+                  index={i}
                   days={data.comparisonDays}
                   asOf={data.asOf}
-                  compact
+                  onCurator={onCurator}
+                  onReview={onReview}
+                  onInspect={() =>
+                    setDrill(changeDrill(row, data.comparisonDays))
+                  }
                 />
-                <p>{changeExplanation(row, data.comparisonDays)}</p>
-                <footer>
-                  <button
-                    className="text-link"
-                    onClick={() =>
-                      setDrill(changeDrill(row, data.comparisonDays))
-                    }
-                  >
-                    Inspect contributions <ChevronRight size={14} />
-                  </button>
-                  {onReview && (
-                    <button
-                      className="secondary"
-                      onClick={() => onReview(row.curator.id)}
-                    >
-                      <Flag size={13} />
-                      Review
-                    </button>
-                  )}
-                </footer>
-              </article>
-            ))}
+              ))}
+            </AnimatePresence>
           </div>
           {!changes.length && (
             <SmallEmpty text="No matching changes. Try another period, space or contribution type." />
@@ -1257,6 +1233,130 @@ function changeDrill(row: PersonActivity, days: number): Drill {
     detail: `${row.previous.length} → ${row.current.length} actions across two ${days}-day windows. ${changeExplanation(row, days)} Sources include both windows.`,
     events: [...row.current, ...row.previous],
   };
+}
+/** First observed and returned compare against an empty previous window, so a
+ * percentage would read as a fabricated jump from zero. Every other state has a
+ * real previous count (see buildAnalytics), so the percentage is meaningful. */
+function deltaLabel(row: PersonActivity, days: number) {
+  if (row.change === "first-observed")
+    return { text: "New", sub: "First observed this window" };
+  const current = row.current.length,
+    previous = row.previous.length;
+  const change = percentChange(current, previous);
+  if (change === null) return { text: "Back", sub: `After ${days} quiet days` };
+  const sub = `${delta(current, previous)} actions vs previous ${days} days`;
+  // A tiny previous count turns any real increase into a huge, unreadable
+  // percentage (1 → 1,229 is technically "+122,800%"). A multiplier reads
+  // the same size of change without the absurd number.
+  if (previous < 10 && current / previous >= 3)
+    return { text: `${Math.round(current / previous)}×`, sub };
+  const sign = change > 0 ? "+" : change < 0 ? "−" : "";
+  return { text: `${sign}${Math.abs(Math.round(change))}%`, sub };
+}
+function ChangeCard({
+  row,
+  index,
+  days,
+  asOf,
+  onCurator,
+  onReview,
+  onInspect,
+}: {
+  row: PersonActivity;
+  index: number;
+  days: number;
+  asOf: number;
+  onCurator: (id: string) => void;
+  onReview?: (id: string) => void;
+  onInspect: () => void;
+}) {
+  const label = deltaLabel(row, days);
+  const scale = Math.max(row.previous.length, row.current.length, 1);
+  return (
+    <m.article
+      className="change-card"
+      data-state={row.change}
+      {...enter(index)}
+      whileHover={{ y: -3 }}
+    >
+      <div className="change-card-accent" aria-hidden="true" />
+      <div className="change-person">
+        <Avatar curator={row.curator} />
+        <button onClick={() => onCurator(row.curator.id)}>
+          {row.curator.name}
+          <ArrowUpRight size={14} />
+        </button>
+        <span className="change-chip">
+          {stateIcon(row.change, 12)}
+          {changeLabels[row.change]}
+        </span>
+      </div>
+      <div className="change-delta">
+        <m.strong
+          initial={{ opacity: 0, scale: 0.7 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ ...spring, delay: 0.15 + stagger(index) }}
+        >
+          {label.text}
+        </m.strong>
+        <span>{label.sub}</span>
+      </div>
+      <div className="change-bars">
+        <div className="change-bar-row">
+          <small>Previous {days}d</small>
+          <i className="change-bar-track">
+            <m.span
+              className="change-bar is-previous"
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: row.previous.length / scale }}
+              transition={{ ...spring, delay: 0.1 + stagger(index) }}
+            />
+          </i>
+          <b>
+            <AnimatedNumber
+              value={row.previous.length}
+              duration={0.6}
+              delay={stagger(index)}
+            />
+          </b>
+        </div>
+        <div className="change-bar-row">
+          <small>Latest {days}d</small>
+          <i className="change-bar-track">
+            <m.span
+              className="change-bar is-current"
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: row.current.length / scale }}
+              transition={{ ...spring, delay: 0.22 + stagger(index) }}
+            />
+          </i>
+          <b>
+            <AnimatedNumber
+              value={row.current.length}
+              duration={0.6}
+              delay={0.1 + stagger(index)}
+            />
+          </b>
+        </div>
+      </div>
+      <ActivityRibbon events={row.current} days={days} asOf={asOf} compact />
+      <p>{changeExplanation(row, days)}</p>
+      <footer>
+        <button className="text-link" onClick={onInspect}>
+          Inspect contributions <ChevronRight size={14} />
+        </button>
+        {onReview && (
+          <button
+            className="secondary"
+            onClick={() => onReview(row.curator.id)}
+          >
+            <Flag size={13} />
+            Review
+          </button>
+        )}
+      </footer>
+    </m.article>
+  );
 }
 function SourceRows({
   events,
