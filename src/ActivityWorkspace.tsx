@@ -126,6 +126,7 @@ function ActivityWorkspaceBody({
   snapshot,
   days,
   view,
+  editor = false,
   onDays,
   onNavigate,
   onCurator,
@@ -137,6 +138,9 @@ function ActivityWorkspaceBody({
   snapshot: Snapshot;
   days: number;
   view: AnalyticsView;
+  /** Engagement statistics are an editor tool, so they stay out of the public
+   * workspace entirely: no tiles, no charts and no drill-down to named people. */
+  editor?: boolean;
   onDays: (days: number) => void;
   onNavigate: (view: AnalyticsView) => void;
   onCurator: (id: string) => void;
@@ -167,7 +171,10 @@ function ActivityWorkspaceBody({
       ),
     [snapshot, days, filters, view],
   );
-  const engagement = useMemo(() => engagementStats(data), [data]);
+  const engagement = useMemo(
+    () => (editor ? engagementStats(data) : null),
+    [data, editor],
+  );
   const governance = useMemo(
     () => governanceReport(snapshot, data, days, filters.space),
     [snapshot, data, days, filters.space],
@@ -732,15 +739,17 @@ function ActivityWorkspaceBody({
             title="See the movement behind the numbers."
             detail={`Compare the latest ${data.comparisonDays} days with the preceding ${data.comparisonDays}. These are changes in observed activity, not notifications of new data arriving.`}
           />
-          <EngagementStats
-            stats={engagement}
-            rows={data.rows}
-            comparisonDays={data.comparisonDays}
-            asOf={data.asOf}
-            onPeople={({ title, detail, people }) =>
-              setDrill({ title, detail, people })
-            }
-          />
+          {editor && engagement && (
+            <EngagementStats
+              stats={engagement}
+              rows={data.rows}
+              comparisonDays={data.comparisonDays}
+              asOf={data.asOf}
+              onPeople={({ title, detail, people }) =>
+                setDrill({ title, detail, people })
+              }
+            />
+          )}
           <div className="change-controls">
             <SearchField
               value={query}
