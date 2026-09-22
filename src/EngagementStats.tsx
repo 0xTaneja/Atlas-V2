@@ -2,14 +2,13 @@ import { useState, type KeyboardEvent } from "react";
 import { m } from "motion/react";
 import { ArrowUpRight, CalendarClock, Info, Users } from "lucide-react";
 import {
-  changeLabels,
   percentChange,
   type EngagementBucket,
   type EngagementStats as Stats,
   type PersonActivity,
 } from "../shared/analytics";
 import AnimatedNumber from "./AnimatedNumber";
-import { movingStates, stateIcon, type ChangeState } from "./changeStates";
+import { stateIcon, type ChangeState } from "./changeStates";
 import { bouncy, ease, enter, spring, stagger } from "./motion";
 
 const day = (ms: number) =>
@@ -35,8 +34,6 @@ export default function EngagementStats({
   comparisonDays,
   asOf,
   stale,
-  activeState,
-  onState,
   onPeople,
 }: {
   stats: Stats;
@@ -44,8 +41,6 @@ export default function EngagementStats({
   comparisonDays: number;
   asOf: number;
   stale: boolean;
-  activeState: string;
-  onState: (state: ChangeState | "all") => void;
   onPeople: (request: PeopleRequest) => void;
 }) {
   const byIds = (ids: string[]) => {
@@ -151,8 +146,6 @@ export default function EngagementStats({
       },
     },
   ];
-  const movingTotal = movingStates.reduce((n, s) => n + stats.states[s], 0);
-  const [hovered, setHovered] = useState<ChangeState | null>(null);
   return (
     <section className="engagement" aria-labelledby="engagement-title">
       <header className="engagement-heading">
@@ -231,59 +224,6 @@ export default function EngagementStats({
           />
         </section>
       </div>
-      <section className="insight-panel moving-panel">
-        <ChartTitle
-          eyebrow="WHO IS MOVING"
-          title={`Change across two ${comparisonDays}-day periods`}
-          note={
-            movingTotal
-              ? `${movingTotal.toLocaleString()} of ${stats.directoryPeople.toLocaleString()} people changed`
-              : "No changes between these periods"
-          }
-        />
-        <div className="moving-bar" aria-hidden="true">
-          {movingStates
-            .filter((s) => stats.states[s])
-            .map((s) => (
-              <m.span
-                key={s}
-                data-state={s}
-                data-dim={hovered && hovered !== s ? "" : undefined}
-                initial={{ scaleX: 0, opacity: 0 }}
-                animate={{ scaleX: 1, opacity: 1 }}
-                transition={{ ...spring, delay: 0.1 }}
-                style={{ flexGrow: stats.states[s] }}
-              />
-            ))}
-        </div>
-        <ul className="moving-legend">
-          {movingStates.map((s) => (
-            <li key={s}>
-              <m.button
-                data-state={s}
-                aria-pressed={activeState === s}
-                disabled={!stats.states[s]}
-                whileTap={{ scale: 0.96 }}
-                onPointerEnter={() => setHovered(s)}
-                onPointerLeave={() => setHovered(null)}
-                onFocus={() => setHovered(s)}
-                onBlur={() => setHovered(null)}
-                onClick={() => onState(activeState === s ? "all" : s)}
-              >
-                {stateIcon(s)}
-                {changeLabels[s]}
-                <b>
-                  <AnimatedNumber value={stats.states[s]} />
-                </b>
-              </m.button>
-            </li>
-          ))}
-        </ul>
-        <p className="moving-note">
-          Select a group to filter the cards below. Steady people (
-          {stats.states.steady.toLocaleString()}) are not shown.
-        </p>
-      </section>
     </section>
   );
 }

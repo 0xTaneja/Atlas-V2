@@ -732,11 +732,6 @@ function ActivityWorkspaceBody({
             comparisonDays={data.comparisonDays}
             asOf={data.asOf}
             stale={data.stale}
-            activeState={change}
-            onState={(state) => {
-              setChange(state);
-              setLimit(30);
-            }}
             onPeople={({ title, detail, people }) =>
               setDrill({ title, detail, people })
             }

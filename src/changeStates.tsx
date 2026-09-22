@@ -29,12 +29,3 @@ export const stateIcon = (state: ChangeState, size = 13): ReactNode => {
       return <Minus size={size} />;
   }
 };
-
-/** Chart order: growth first, quiet last. */
-export const movingStates: ChangeState[] = [
-  "increased",
-  "first-observed",
-  "returned",
-  "decreased",
-  "quieter",
-];
