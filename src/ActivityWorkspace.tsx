@@ -558,10 +558,10 @@ function ActivityWorkspaceBody({
             selected={period}
             onSelect={setPeriod}
           />
-          <div className="insight-metrics">
+          <div className="insight-metrics is-overview">
             <Metric
               label="Recorded contributions"
-              value={count(data.visible.length)}
+              value={data.visible.length}
               detail={
                 days
                   ? `${delta(data.current.length, data.previous.length)} vs previous ${data.comparisonDays} days`
@@ -578,7 +578,7 @@ function ActivityWorkspaceBody({
             />
             <Metric
               label="Contributing people"
-              value={count(participating.length)}
+              value={participating.length}
               detail={
                 days
                   ? `${delta(participating.length, previousPeople.length)} vs previous window`
@@ -595,7 +595,7 @@ function ActivityWorkspaceBody({
             />
             <Metric
               label="Returning contributors"
-              value={count(returning.length)}
+              value={returning.length}
               detail={`Contributed in the last ${data.comparisonDays} days and earlier`}
               onClick={() =>
                 setDrill({
@@ -608,20 +608,22 @@ function ActivityWorkspaceBody({
             />
             <Metric
               label="Changes to explore"
-              value={count(changes.length)}
+              value={changes.length}
               detail={`Two consecutive ${data.comparisonDays}-day periods`}
               onClick={() => onNavigate("changes")}
             />
           </div>
-          <div className="insight-two-columns">
+          <div className="insight-two-columns is-overview">
             <section className="insight-panel">
               <PanelTitle eyebrow="A CLOSER LOOK" title="Contribution mix" />
               <div className="contribution-mix">
-                {Object.entries(activityLabel).map(([kind, label]) => {
+                {Object.entries(activityLabel).map(([kind, label], i) => {
                   const events = data.visible.filter((e) => e.kind === kind);
                   return (
                     <button
                       key={kind}
+                      data-kind={kind}
+                      style={{ ["--i" as string]: i }}
                       disabled={!events.length}
                       onClick={() =>
                         setDrill({
@@ -649,43 +651,47 @@ function ActivityWorkspaceBody({
                 })}
               </div>
             </section>
-            <section className="insight-panel">
+            <section className="insight-panel closer-look">
               <PanelTitle
                 eyebrow="FROM OBSERVATION TO UNDERSTANDING"
                 title="Worth a closer look"
               />
-              {changes.slice(0, 3).map((row) => (
+              <div className="change-previews">
+                {changes.slice(0, 3).map((row) => (
+                  <button
+                    className="change-preview"
+                    data-state={row.change}
+                    key={row.curator.id}
+                    onClick={() =>
+                      setDrill(changeDrill(row, data.comparisonDays))
+                    }
+                  >
+                    <Avatar curator={row.curator} />
+                    <span>
+                      <strong>{row.curator.name}</strong>
+                      <small>
+                        <i className="change-preview-dot" aria-hidden="true">
+                          {stateIcon(row.change, 11)}
+                        </i>
+                        {changeLabels[row.change]} · {row.previous.length} →{" "}
+                        {row.current.length}
+                      </small>
+                    </span>
+                    <ArrowUpRight size={15} />
+                  </button>
+                ))}
+                {!changes.length && (
+                  <SmallEmpty text="No changes between these observed periods." />
+                )}
+              </div>
+              <footer className="closer-look-footer">
                 <button
-                  className="change-preview"
-                  data-state={row.change}
-                  key={row.curator.id}
-                  onClick={() =>
-                    setDrill(changeDrill(row, data.comparisonDays))
-                  }
+                  className="text-link"
+                  onClick={() => onNavigate("changes")}
                 >
-                  <Avatar curator={row.curator} />
-                  <span>
-                    <strong>{row.curator.name}</strong>
-                    <small>
-                      <i className="change-preview-dot" aria-hidden="true">
-                        {stateIcon(row.change, 11)}
-                      </i>
-                      {changeLabels[row.change]} · {row.previous.length} →{" "}
-                      {row.current.length}
-                    </small>
-                  </span>
-                  <ArrowUpRight size={15} />
+                  Explore all changes <ArrowRight size={14} />
                 </button>
-              ))}
-              {!changes.length && (
-                <SmallEmpty text="No changes between these observed periods." />
-              )}
-              <button
-                className="text-link"
-                onClick={() => onNavigate("changes")}
-              >
-                Explore all changes <ArrowRight size={14} />
-              </button>
+              </footer>
             </section>
           </div>
           <section className="insight-panel">
@@ -1124,7 +1130,7 @@ function Metric({
   onClick,
 }: {
   label: string;
-  value: string;
+  value: number | string;
   detail: string;
   onClick: () => void;
 }) {
@@ -1134,7 +1140,9 @@ function Metric({
         {label}
         <ArrowUpRight size={14} />
       </span>
-      <strong>{value}</strong>
+      <strong>
+        {typeof value === "number" ? <AnimatedNumber value={value} /> : value}
+      </strong>
       <small>{detail}</small>
     </button>
   );
@@ -1351,7 +1359,10 @@ function ChangeCard({
                 }}
                 initial={{ scaleY: 0 }}
                 animate={{ scaleY: 1 }}
-                transition={{ ...spring, delay: 0.1 + stagger(index) + i * 0.02 }}
+                transition={{
+                  ...spring,
+                  delay: 0.1 + stagger(index) + i * 0.02,
+                }}
               />
             );
           })}
