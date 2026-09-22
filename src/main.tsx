@@ -10,6 +10,7 @@ import "./analytics.css";
 import "./refinement.css";
 import "./engagement.css";
 import "./overview.css";
+import "./spaces.css";
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />
