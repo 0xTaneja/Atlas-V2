@@ -731,7 +731,6 @@ function ActivityWorkspaceBody({
             rows={data.rows}
             comparisonDays={data.comparisonDays}
             asOf={data.asOf}
-            stale={data.stale}
             onPeople={({ title, detail, people }) =>
               setDrill({ title, detail, people })
             }

@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import { m } from "motion/react";
-import { ArrowUpRight, CalendarClock, Info, Users } from "lucide-react";
+import { ArrowUpRight, Info, Users } from "lucide-react";
 import {
   percentChange,
   type EngagementBucket,
@@ -33,14 +33,12 @@ export default function EngagementStats({
   rows,
   comparisonDays,
   asOf,
-  stale,
   onPeople,
 }: {
   stats: Stats;
   rows: PersonActivity[];
   comparisonDays: number;
   asOf: number;
-  stale: boolean;
   onPeople: (request: PeopleRequest) => void;
 }) {
   const byIds = (ids: string[]) => {
@@ -163,13 +161,6 @@ export default function EngagementStats({
           (UTC).
         </p>
       </header>
-      {stale && (
-        <p className="engagement-stale" role="status">
-          <CalendarClock size={14} />
-          The saved history is more than two days old, so “today” is the last
-          day of saved data, not the current day.
-        </p>
-      )}
       <div className="engagement-tiles">
         {tiles.map((tile, i) => (
           <m.button
