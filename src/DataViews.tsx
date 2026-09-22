@@ -32,6 +32,7 @@ import {
   Maximize,
   MessageCircle,
   Minus,
+  PenLine,
   Plus,
   Search,
   ShieldCheck,
@@ -228,54 +229,73 @@ function SpaceDirectory({
       <div className="space-grid">
         {snapshot.spaces
           .filter((s) => kind === "all" || s.kind === kind)
-          .map((s, i) => (
-            <button
-              className="space-card"
-              key={s.id}
-              onClick={() => onOpen(s.id)}
-              style={{ "--space-color": s.color } as React.CSSProperties}
-            >
-              <div className={`space-card-art art-${i % 4}`}>
-                <MapPin size={26} strokeWidth={1.2} />
-                <span>
-                  {s.kind === "dataset" ? "DATASET COMMONS" : "CANONICAL SPACE"}
-                </span>
-              </div>
-              <div className="space-card-info">
-                <h3>
-                  {s.name}
-                  <ArrowUpRight size={18} />
-                </h3>
-                <p>{s.description}</p>
-                <footer>
-                  <span>
-                    <Users size={14} />
-                    {s.memberCount ?? "—"} members
-                  </span>
-                  <span>{s.editorCount ?? "—"} editors</span>
-                  <span>{spaceProposals(snapshot, s.id).length} proposals</span>
-                </footer>
+          .map((s, i) => {
+            const editors = spacePeople(snapshot, s.id, "editor");
+            return (
+              <button
+                className="space-card"
+                key={s.id}
+                onClick={() => onOpen(s.id)}
+                style={
+                  {
+                    "--space-color": s.color,
+                    "--i": Math.min(i, 8),
+                  } as React.CSSProperties
+                }
+              >
+                <div className="space-card-body">
+                  <div className="space-card-label">
+                    <MapPin size={16} strokeWidth={1.35} />
+                    <span>
+                      {s.kind === "dataset"
+                        ? "Dataset commons"
+                        : "Canonical space"}
+                    </span>
+                  </div>
+                  <div className="space-card-title">
+                    <div>
+                      <h3>{s.name}</h3>
+                      <p>{s.description}</p>
+                    </div>
+                    <span className="space-card-arrow" aria-hidden="true">
+                      <ArrowUpRight size={16} strokeWidth={1.75} />
+                    </span>
+                  </div>
+                  <div className="space-card-stats">
+                    <span>
+                      <Users size={14} strokeWidth={1.6} />
+                      <b>{s.memberCount ?? "—"}</b> members
+                    </span>
+                    <span>
+                      <PenLine size={14} strokeWidth={1.6} />
+                      <b>{s.editorCount ?? "—"}</b> editors
+                    </span>
+                    <span>
+                      <FileText size={14} strokeWidth={1.6} />
+                      <b>{spaceProposals(snapshot, s.id).length}</b> proposals
+                    </span>
+                  </div>
+                </div>
                 <div className="space-editor-preview">
                   <span className="space-editor-avatars">
-                    {spacePeople(snapshot, s.id, "editor")
-                      .slice(0, 4)
-                      .map((c) => (
-                        <Avatar key={c.id} curator={c} />
-                      ))}
+                    {editors.slice(0, 3).map((c) => (
+                      <Avatar key={c.id} curator={c} />
+                    ))}
+                    {editors.length > 3 && (
+                      <i className="space-editor-more">+{editors.length - 3}</i>
+                    )}
                   </span>
-                  <span>
-                    {spacePeople(snapshot, s.id, "editor")
+                  <span className="space-editor-names">
+                    {editors
                       .slice(0, 2)
                       .map((c) => c.name)
                       .join(", ") || "Editor profiles unavailable"}
-                    {spacePeople(snapshot, s.id, "editor").length > 2
-                      ? ` +${spacePeople(snapshot, s.id, "editor").length - 2}`
-                      : ""}
+                    {editors.length > 2 && <em> +{editors.length - 2}</em>}
                   </span>
                 </div>
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
       </div>
     </div>
   );

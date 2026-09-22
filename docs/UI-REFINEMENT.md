@@ -56,6 +56,10 @@ The original's searchable topic/skill/category tags are represented here. Arbitr
 - Missing biographies, images, skills, links or relationships stay explicit. Initials are a fallback, not a fabricated portrait. Unknown spaces and unattributed sources are not converted into fictional graph relationships.
 - Card hover, filter entry and graph motion are subtle. Graph motion pauses for dialogs, source reading, hidden tabs and reduced-motion settings. Keyboard and mobile source/review flows remain available.
 
+## 2026-09-22 addendum: engagement stats and change-state colour
+
+Following manager feedback, `src/EngagementStats.tsx` adds a Stats section to the top of *What changed?* (tiles, a daily bar chart and a weekly line chart), and the change cards below it were redesigned; they now follow the card layout in `code.html`, with one shared bar colour for every card's histogram. Five change-state colour tokens (`--state-*-ink/-tint/-bar`) were added to `src/refinement.css` alongside the existing ink/blue-grey/teal palette; each state pairs a colour with an icon and a label rather than relying on colour alone. The page's entrance, count-up and filter transitions use the `motion` package, gated by `prefers-reduced-motion`. See [PLAN.md](../PLAN.md) for the full design rationale and [ACTIVITY-ANALYTICS.md](ACTIVITY-ANALYTICS.md) for the metric definitions.
+
 ## Verification and remaining work
 
 See [validation results and actual application captures](VALIDATION.md). The public preview uses the existing factual cache. Editor captures are labelled isolated test fixtures. Live database login, durable writes, backup round-trip and concurrency still require the unavailable Neo4j instance; no Docker commands, database resets or real allowlist changes were made.

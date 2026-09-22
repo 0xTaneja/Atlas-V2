@@ -7,8 +7,10 @@ import {
   curatorMilestones,
   DAY,
   defaultAnalyticsFilters,
+  engagementStats,
   followerCount,
   governanceReport,
+  percentChange,
   proposalStatus,
   spaceHealth,
 } from "../shared/analytics";
@@ -522,4 +524,113 @@ test("governance chooses the latest proposal version independently of source ord
   );
   assert.equal(report.proposals.length, 1);
   assert.equal(report.executed[0].version, 2);
+});
+
+test("engagement windows count distinct people at exact boundaries and compare equal windows", () => {
+  const s = snapshot(
+    [
+      event("today-a1", 0.5, "a"),
+      event("today-a2", 0.25, "a"),
+      event("edge-in", 1, "b"),
+      event("edge-out", 1.0001, "b"),
+      event("week-c", 6.5, "c"),
+      event("prev-week-d", 10, "d"),
+      event("future", -1, "e"),
+      event("month-e", 25, "e"),
+    ],
+    ["a", "b", "c", "d", "e"].map((id) => curator(id)),
+  );
+  const stats = engagementStats(
+    buildAnalytics(s, 30, defaultAnalyticsFilters, now),
+  );
+  const [day, week, month] = stats.tiles;
+  // An action exactly 24 hours old belongs to the previous (start, end] window.
+  assert.deepEqual(day.people, ["a"]);
+  assert.equal(day.actions, 2);
+  assert.equal(day.previousPeople, 1);
+  assert.deepEqual(week.people.sort(), ["a", "b", "c"]);
+  assert.equal(week.previousPeople, 1);
+  assert.deepEqual(month.people.sort(), ["a", "b", "c", "d", "e"]);
+  assert.equal(stats.directoryPeople, 5);
+  assert.equal(stats.monthShare, 1);
+  assert.equal(
+    stats.states["first-observed"] + stats.states.returned > 0,
+    true,
+  );
+});
+test("engagement series partition the same events as the tiles and never double count a person", () => {
+  const s = snapshot(
+    [
+      event("a1", 0.1, "a"),
+      event("a2", 0.2, "a"),
+      event("b1", 0.3, "b"),
+      event("a3", 2.5, "a"),
+      event("b2", 8, "b"),
+    ],
+    [curator("a"), curator("b")],
+  );
+  const stats = engagementStats(
+    buildAnalytics(s, 30, defaultAnalyticsFilters, now),
+  );
+  assert.equal(stats.daily.length, 30);
+  assert.equal(stats.daily.at(-1)!.people, 2);
+  assert.equal(stats.daily.at(-1)!.actions, 3);
+  assert.equal(stats.daily.at(-3)!.people, 1);
+  assert.equal(
+    stats.daily.reduce((n, b) => n + b.actions, 0),
+    5,
+  );
+  assert.equal(stats.weekly.at(-1)!.people, 2);
+  assert.equal(stats.weekly.at(-2)!.people, 1);
+  assert.equal(stats.weekly.at(-1)!.end, now);
+  assert.equal(stats.weekly.at(-1)!.start, now - 7 * DAY);
+});
+test("engagement excludes aliases and shared accounts and honours space filters", () => {
+  const shared = snapshot(
+    [
+      event("x", 0.5, "shared"),
+      event("y", 0.5, "solo", { spaceId: "t" }),
+      event("z", 0.5, "solo"),
+    ],
+    [
+      curator("one", ["shared"]),
+      curator("two", ["shared"]),
+      curator("solo"),
+      { ...curator("alias", ["alias-account"]), duplicateOf: "solo" },
+    ],
+  );
+  const all = engagementStats(
+    buildAnalytics(shared, 30, defaultAnalyticsFilters, now),
+  );
+  assert.deepEqual(all.tiles[0].people, ["solo"]);
+  assert.equal(all.tiles[0].actions, 2);
+  const scoped = engagementStats(
+    buildAnalytics(shared, 30, { ...defaultAnalyticsFilters, space: "t" }, now),
+  );
+  assert.equal(scoped.tiles[0].actions, 1);
+});
+test("engagement handles empty history and reports no percentage without a baseline", () => {
+  const stats = engagementStats(
+    buildAnalytics(
+      snapshot([], [curator("a")]),
+      90,
+      defaultAnalyticsFilters,
+      now,
+    ),
+  );
+  assert.deepEqual(
+    stats.tiles.map((t) => t.people.length),
+    [0, 0, 0],
+  );
+  assert.equal(stats.daily.length, 90);
+  assert.equal(stats.monthShare, 0);
+  assert.equal(
+    engagementStats(
+      buildAnalytics(snapshot([], []), 30, defaultAnalyticsFilters, now),
+    ).monthShare,
+    null,
+  );
+  assert.equal(percentChange(5, 0), null);
+  assert.equal(percentChange(15, 10), 50);
+  assert.equal(percentChange(0, 10), -100);
 });

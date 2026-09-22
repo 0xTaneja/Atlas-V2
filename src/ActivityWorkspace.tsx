@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
+import {
+  AnimatePresence,
+  LazyMotion,
+  MotionConfig,
+  domAnimation,
+  m,
+} from "motion/react";
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -25,7 +32,9 @@ import {
   changeLabels,
   curatorMilestones,
   defaultAnalyticsFilters,
+  engagementStats,
   governanceReport,
+  percentChange,
   proposalStatus,
   spaceHealth,
   snapshotTime,
@@ -34,14 +43,19 @@ import {
   type PersonActivity,
 } from "../shared/analytics";
 import {
+  activityPeriods,
   inPeriod,
   periodLabel,
   type ActivityPeriod,
 } from "../shared/contribution-story";
 import { geoProposalUrl } from "../shared/spaces";
 import { Avatar, ago, date, download, eventIcon } from "./DataViews";
-import { DirectoryPulse, ActivityRibbon } from "./ContributionStory";
+import { DirectoryPulse } from "./ContributionStory";
 import TraceDialog from "./TraceDialog";
+import EngagementStats from "./EngagementStats";
+import AnimatedNumber from "./AnimatedNumber";
+import { stateIcon } from "./changeStates";
+import { enter, spring, stagger } from "./motion";
 
 export type AnalyticsView =
   "activity" | "changes" | "governance" | "health" | "milestones";
@@ -95,7 +109,20 @@ type Drill = {
 const count = (n: number) => n.toLocaleString();
 const delta = (a: number, b: number) => `${a > b ? "+" : ""}${count(a - b)}`;
 
-export default function ActivityWorkspace({
+/** One motion setup for the whole workspace. Reduced-motion users get no movement. */
+export default function ActivityWorkspace(
+  props: ComponentProps<typeof ActivityWorkspaceBody>,
+) {
+  return (
+    <LazyMotion features={domAnimation} strict>
+      <MotionConfig reducedMotion="user">
+        <ActivityWorkspaceBody {...props} />
+      </MotionConfig>
+    </LazyMotion>
+  );
+}
+
+function ActivityWorkspaceBody({
   snapshot,
   days,
   view,
@@ -140,6 +167,7 @@ export default function ActivityWorkspace({
       ),
     [snapshot, days, filters, view],
   );
+  const engagement = useMemo(() => engagementStats(data), [data]);
   const governance = useMemo(
     () => governanceReport(snapshot, data, days, filters.space),
     [snapshot, data, days, filters.space],
@@ -530,10 +558,10 @@ export default function ActivityWorkspace({
             selected={period}
             onSelect={setPeriod}
           />
-          <div className="insight-metrics">
+          <div className="insight-metrics is-editorial">
             <Metric
               label="Recorded contributions"
-              value={count(data.visible.length)}
+              value={data.visible.length}
               detail={
                 days
                   ? `${delta(data.current.length, data.previous.length)} vs previous ${data.comparisonDays} days`
@@ -550,7 +578,7 @@ export default function ActivityWorkspace({
             />
             <Metric
               label="Contributing people"
-              value={count(participating.length)}
+              value={participating.length}
               detail={
                 days
                   ? `${delta(participating.length, previousPeople.length)} vs previous window`
@@ -567,7 +595,7 @@ export default function ActivityWorkspace({
             />
             <Metric
               label="Returning contributors"
-              value={count(returning.length)}
+              value={returning.length}
               detail={`Contributed in the last ${data.comparisonDays} days and earlier`}
               onClick={() =>
                 setDrill({
@@ -580,20 +608,22 @@ export default function ActivityWorkspace({
             />
             <Metric
               label="Changes to explore"
-              value={count(changes.length)}
+              value={changes.length}
               detail={`Two consecutive ${data.comparisonDays}-day periods`}
               onClick={() => onNavigate("changes")}
             />
           </div>
-          <div className="insight-two-columns">
+          <div className="insight-two-columns is-editorial">
             <section className="insight-panel">
               <PanelTitle eyebrow="A CLOSER LOOK" title="Contribution mix" />
               <div className="contribution-mix">
-                {Object.entries(activityLabel).map(([kind, label]) => {
+                {Object.entries(activityLabel).map(([kind, label], i) => {
                   const events = data.visible.filter((e) => e.kind === kind);
                   return (
                     <button
                       key={kind}
+                      data-kind={kind}
+                      style={{ ["--i" as string]: i }}
                       disabled={!events.length}
                       onClick={() =>
                         setDrill({
@@ -621,39 +651,47 @@ export default function ActivityWorkspace({
                 })}
               </div>
             </section>
-            <section className="insight-panel">
+            <section className="insight-panel closer-look">
               <PanelTitle
                 eyebrow="FROM OBSERVATION TO UNDERSTANDING"
                 title="Worth a closer look"
               />
-              {changes.slice(0, 3).map((row) => (
+              <div className="change-previews">
+                {changes.slice(0, 3).map((row) => (
+                  <button
+                    className="change-preview"
+                    data-state={row.change}
+                    key={row.curator.id}
+                    onClick={() =>
+                      setDrill(changeDrill(row, data.comparisonDays))
+                    }
+                  >
+                    <Avatar curator={row.curator} />
+                    <span>
+                      <strong>{row.curator.name}</strong>
+                      <small>
+                        <i className="change-preview-dot" aria-hidden="true">
+                          {stateIcon(row.change, 11)}
+                        </i>
+                        {changeLabels[row.change]} · {row.previous.length} →{" "}
+                        {row.current.length}
+                      </small>
+                    </span>
+                    <ArrowUpRight size={15} />
+                  </button>
+                ))}
+                {!changes.length && (
+                  <SmallEmpty text="No changes between these observed periods." />
+                )}
+              </div>
+              <footer className="closer-look-footer">
                 <button
-                  className="change-preview"
-                  key={row.curator.id}
-                  onClick={() =>
-                    setDrill(changeDrill(row, data.comparisonDays))
-                  }
+                  className="text-link"
+                  onClick={() => onNavigate("changes")}
                 >
-                  <Avatar curator={row.curator} />
-                  <span>
-                    <strong>{row.curator.name}</strong>
-                    <small>
-                      {changeLabels[row.change]} · {row.previous.length} →{" "}
-                      {row.current.length}
-                    </small>
-                  </span>
-                  <ArrowUpRight size={15} />
+                  Explore all changes <ArrowRight size={14} />
                 </button>
-              ))}
-              {!changes.length && (
-                <SmallEmpty text="No changes between these observed periods." />
-              )}
-              <button
-                className="text-link"
-                onClick={() => onNavigate("changes")}
-              >
-                Explore all changes <ArrowRight size={14} />
-              </button>
+              </footer>
             </section>
           </div>
           <section className="insight-panel">
@@ -694,6 +732,15 @@ export default function ActivityWorkspace({
             title="See the movement behind the numbers."
             detail={`Compare the latest ${data.comparisonDays} days with the preceding ${data.comparisonDays}. These are changes in observed activity, not notifications of new data arriving.`}
           />
+          <EngagementStats
+            stats={engagement}
+            rows={data.rows}
+            comparisonDays={data.comparisonDays}
+            asOf={data.asOf}
+            onPeople={({ title, detail, people }) =>
+              setDrill({ title, detail, people })
+            }
+          />
           <div className="change-controls">
             <SearchField
               value={query}
@@ -719,60 +766,22 @@ export default function ActivityWorkspace({
             </select>
           </div>
           <div className="change-grid">
-            {changes.slice(0, limit).map((row) => (
-              <article
-                className={`change-card change-${row.change}`}
-                key={row.curator.id}
-              >
-                <div className="change-person">
-                  <Avatar curator={row.curator} />
-                  <button onClick={() => onCurator(row.curator.id)}>
-                    {row.curator.name}
-                    <ArrowUpRight size={14} />
-                  </button>
-                  <span>{changeLabels[row.change]}</span>
-                </div>
-                <div className="change-comparison">
-                  <div>
-                    <small>Previous {data.comparisonDays} days</small>
-                    <strong>{count(row.previous.length)}</strong>
-                    <span>{row.previousDays} active days</span>
-                  </div>
-                  <ArrowRight size={22} />
-                  <div>
-                    <small>Latest {data.comparisonDays} days</small>
-                    <strong>{count(row.current.length)}</strong>
-                    <span>{row.activeDays} active days</span>
-                  </div>
-                </div>
-                <ActivityRibbon
-                  events={row.current}
+            <AnimatePresence mode="popLayout">
+              {changes.slice(0, limit).map((row, i) => (
+                <ChangeCard
+                  key={row.curator.id}
+                  row={row}
+                  index={i}
                   days={data.comparisonDays}
                   asOf={data.asOf}
-                  compact
+                  onCurator={onCurator}
+                  onReview={onReview}
+                  onInspect={() =>
+                    setDrill(changeDrill(row, data.comparisonDays))
+                  }
                 />
-                <p>{changeExplanation(row, data.comparisonDays)}</p>
-                <footer>
-                  <button
-                    className="text-link"
-                    onClick={() =>
-                      setDrill(changeDrill(row, data.comparisonDays))
-                    }
-                  >
-                    Inspect contributions <ChevronRight size={14} />
-                  </button>
-                  {onReview && (
-                    <button
-                      className="secondary"
-                      onClick={() => onReview(row.curator.id)}
-                    >
-                      <Flag size={13} />
-                      Review
-                    </button>
-                  )}
-                </footer>
-              </article>
-            ))}
+              ))}
+            </AnimatePresence>
           </div>
           {!changes.length && (
             <SmallEmpty text="No matching changes. Try another period, space or contribution type." />
@@ -835,32 +844,29 @@ export default function ActivityWorkspace({
             title="From a proposal to a recorded outcome."
             detail="Inspect proposal authors, voting windows, recorded tallies and execution. Counts cover proposals created in the selected period by the selected population."
           />
-          <div className="insight-metrics">
+          <div className="insight-metrics is-editorial">
             <Metric
               label="Proposals observed"
-              value={count(governance.proposals.length)}
+              value={governance.proposals.length}
               detail="Distinct proposal IDs"
               onClick={() => setProposalFilter("all")}
             />
             <Metric
               label="Executed"
-              value={count(governance.executed.length)}
+              value={governance.executed.length}
               detail="Execution recorded by the source"
               onClick={() => setProposalFilter("Executed")}
             />
             <Metric
               label="Open for voting"
-              value={count(governance.states.get("Voting")?.length ?? 0)}
+              value={governance.states.get("Voting")?.length ?? 0}
               detail="At the snapshot timestamp"
               onClick={() => setProposalFilter("Voting")}
             />
             <Metric
               label="Median time to execution"
-              value={
-                governance.medianDays === null
-                  ? "—"
-                  : `${governance.medianDays.toFixed(1)}d`
-              }
+              value={governance.medianDays ?? "—"}
+              format={(n) => `${n.toFixed(1)}d`}
               detail={`${governance.executed.length} executed proposals · creation to execution`}
               onClick={() => setProposalFilter("Executed")}
             />
@@ -1117,11 +1123,13 @@ export default function ActivityWorkspace({
 function Metric({
   label,
   value,
+  format,
   detail,
   onClick,
 }: {
   label: string;
-  value: string;
+  value: number | string;
+  format?: (n: number) => string;
   detail: string;
   onClick: () => void;
 }) {
@@ -1131,7 +1139,13 @@ function Metric({
         {label}
         <ArrowUpRight size={14} />
       </span>
-      <strong>{value}</strong>
+      <strong>
+        {typeof value === "number" ? (
+          <AnimatedNumber value={value} format={format} />
+        ) : (
+          value
+        )}
+      </strong>
       <small>{detail}</small>
     </button>
   );
@@ -1226,6 +1240,158 @@ function changeDrill(row: PersonActivity, days: number): Drill {
     events: [...row.current, ...row.previous],
   };
 }
+/** First observed and returned compare against an empty previous window, so a
+ * percentage would read as a fabricated jump from zero. Every other state has a
+ * real previous count (see buildAnalytics), so the percentage is meaningful. */
+function deltaLabel(row: PersonActivity, days: number) {
+  if (row.change === "first-observed")
+    return { text: "New", sub: "First observed this window" };
+  const current = row.current.length,
+    previous = row.previous.length;
+  const change = percentChange(current, previous);
+  if (change === null) return { text: "Back", sub: `After ${days} quiet days` };
+  const sub = `${delta(current, previous)} actions vs previous ${days} days`;
+  // A tiny previous count turns any real increase into a huge, unreadable
+  // percentage (1 → 1,229 is technically "+122,800%"). A multiplier reads
+  // the same size of change without the absurd number.
+  if (previous < 10 && current / previous >= 3)
+    return { text: `${Math.round(current / previous)}×`, sub };
+  const sign = change > 0 ? "+" : change < 0 ? "−" : "";
+  return { text: `${sign}${Math.abs(Math.round(change))}%`, sub };
+}
+function ChangeCard({
+  row,
+  index,
+  days,
+  asOf,
+  onCurator,
+  onReview,
+  onInspect,
+}: {
+  row: PersonActivity;
+  index: number;
+  days: number;
+  asOf: number;
+  onCurator: (id: string) => void;
+  onReview?: (id: string) => void;
+  onInspect: () => void;
+}) {
+  const label = deltaLabel(row, days);
+  const periods = activityPeriods(row.current, days, asOf, 12);
+  const peak = Math.max(1, ...periods.map((p) => p.events.length));
+  return (
+    <m.article
+      className="change-card"
+      data-state={row.change}
+      {...enter(index)}
+      whileHover={{ y: -3 }}
+    >
+      <header className="change-person">
+        <Avatar curator={row.curator} />
+        <div className="change-name">
+          <button onClick={() => onCurator(row.curator.id)}>
+            {row.curator.name}
+            <ArrowUpRight size={14} />
+          </button>
+          <small>
+            {row.last
+              ? `Last active ${ago(row.last.occurredAt)}`
+              : "No recorded activity"}{" "}
+            · {count(row.all.length)} actions
+          </small>
+        </div>
+        <span className="change-chip">
+          {stateIcon(row.change, 12)}
+          {changeLabels[row.change]}
+        </span>
+      </header>
+      <div className="change-compare">
+        <div className="change-window is-previous">
+          <small>Previous {days}d</small>
+          <strong>
+            <AnimatedNumber
+              value={row.previous.length}
+              duration={0.6}
+              delay={stagger(index)}
+            />
+          </strong>
+          <span>{count(row.previousDays)} active days</span>
+        </div>
+        <m.span
+          className="change-arrow"
+          aria-hidden="true"
+          initial={{ opacity: 0, scale: 0.6 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ ...spring, delay: 0.15 + stagger(index) }}
+        >
+          <ArrowRight size={15} />
+        </m.span>
+        <div className="change-window is-latest">
+          <small>Latest {days}d</small>
+          <strong>
+            <AnimatedNumber
+              value={row.current.length}
+              duration={0.6}
+              delay={0.1 + stagger(index)}
+            />
+          </strong>
+          <span>
+            <i aria-hidden="true" />
+            {count(row.activeDays)} active days
+          </span>
+        </div>
+      </div>
+      <div className="change-timeline">
+        <div className="change-timeline-head">
+          <span>{days}-day distribution timeline</span>
+          <b title={label.sub}>{label.text}</b>
+        </div>
+        <div
+          className="change-histogram"
+          aria-label={`${row.current.length} actions in the latest ${days} days. ${label.sub}`}
+        >
+          {periods.map((p, i) => {
+            const share = p.events.length / peak;
+            return (
+              <m.i
+                key={p.start}
+                title={`${periodLabel(p)}: ${count(p.events.length)}`}
+                data-empty={p.events.length ? undefined : ""}
+                style={{
+                  height: p.events.length ? `${Math.max(12, share * 100)}%` : 4,
+                }}
+                initial={{ scaleY: 0 }}
+                animate={{ scaleY: 1 }}
+                transition={{
+                  ...spring,
+                  delay: 0.1 + stagger(index) + i * 0.02,
+                }}
+              />
+            );
+          })}
+        </div>
+      </div>
+      <p className="change-note">
+        <Info size={15} />
+        {changeExplanation(row, days)}
+      </p>
+      <footer>
+        <button className="text-link" onClick={onInspect}>
+          Inspect contributions <ChevronRight size={14} />
+        </button>
+        {onReview && (
+          <button
+            className="secondary"
+            onClick={() => onReview(row.curator.id)}
+          >
+            <Flag size={13} />
+            Review
+          </button>
+        )}
+      </footer>
+    </m.article>
+  );
+}
 function SourceRows({
   events,
   owners,
@@ -1302,7 +1468,11 @@ function PeopleDrill({
   return (
     <div className="insight-people">
       {rows.slice(0, limit).map((row) => (
-        <button key={row.curator.id} onClick={() => onCurator(row.curator.id)}>
+        <button
+          key={row.curator.id}
+          className="insight-person"
+          onClick={() => onCurator(row.curator.id)}
+        >
           <Avatar curator={row.curator} />
           <span>
             <strong>{row.curator.name}</strong>

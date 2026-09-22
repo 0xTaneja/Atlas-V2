@@ -26,6 +26,14 @@
   margin: 0 auto;
   padding: 0 28px 36px;
 }
+/* .directory-content already scrolls, so the body is not a second scroll
+ * container. It is the containing block for absolutely positioned children
+ * (e.g. AnimatedNumber's .sr-only text): without one they are placed against
+ * the page and stretch it, giving the window its own scrollbar. */
+.workspace-body.intelligence-workspace {
+  position: relative;
+  overflow: visible;
+}
 .insight-tabs {
   display: flex;
   gap: 22px;
@@ -416,94 +424,8 @@
   gap: 12px;
   margin-bottom: 18px;
 }
-.change-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-.change-card {
-  padding: 22px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  animation: insight-enter 0.35s ease both;
-}
-.change-person {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.change-person .avatar {
-  width: 33px;
-  height: 33px;
-}
-.change-person button {
-  font-weight: 600;
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  text-align: left;
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.change-person > span:last-child:not(.avatar) {
-  font-size: 10px;
-  padding: 5px 7px;
-  border-radius: 5px;
-  color: #36715e;
-  background: #eaf3ee;
-}
-.change-quieter .change-person > span:last-child,
-.change-decreased .change-person > span:last-child {
-  color: #865f2e;
-  background: #f6eee1;
-}
-.change-comparison {
-  display: flex;
-  align-items: center;
-  gap: 25px;
-  padding: 23px 0 17px;
-}
-.change-comparison > div {
-  display: grid;
-  gap: 7px;
-}
-.change-comparison small,
-.change-comparison span {
-  font-size: 11px;
-  color: var(--muted);
-}
-.change-comparison strong {
-  font-size: 29px;
-  font-weight: 550;
-  letter-spacing: -0.8px;
-}
-.change-comparison > svg {
-  color: #92a69f;
-}
-.change-card .mini-rhythm {
-  max-width: none;
-  width: 100%;
-  height: 28px;
-}
-.change-card p {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.7;
-  min-height: 40px;
-  margin: 17px 0;
-}
-.change-card footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  border-top: 1px solid var(--line);
-  padding-top: 15px;
-}
+/* Change-grid layout and the change-card itself now live in engagement.css,
+ * styled with the shared state tokens from refinement.css. */
 .insight-callout {
   display: flex;
   gap: 12px;
@@ -711,37 +633,105 @@
 .analytics-definitions p {
   max-width: 850px;
 }
+/* People and source drill-downs. The shared dialog has no body padding, so every
+ * section inside this one carries the same 28px gutter as its header. */
 .insight-drilldown {
-  width: min(850px, calc(100vw - 24px));
+  width: min(760px, calc(100vw - 24px));
+  overscroll-behavior: contain;
+}
+.insight-drilldown > .dialog-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 18px 20px 18px 28px;
+  font-size: 15px;
+  color: var(--ink);
 }
 .insight-drill-intro {
+  margin: 0;
+  padding: 16px 28px;
   font-size: 13px;
-  line-height: 1.8;
+  line-height: 1.65;
   color: var(--muted);
-  margin: 5px 0 20px;
-}
-.insight-people > button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  text-align: left;
-  padding: 15px 0;
+  background: var(--canvas, transparent);
   border-bottom: 1px solid var(--line);
 }
-.insight-people > button > span:not(.avatar) {
+.insight-people,
+.insight-drilldown .insight-sources {
+  padding: 8px 16px 20px;
+}
+.insight-person {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 13px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  transition: background 0.15s;
+}
+.insight-person:has(+ :not(.insight-person)),
+.insight-person:last-child {
+  border-bottom: 0;
+}
+.insight-person:hover {
+  background: var(--subtle);
+  border-radius: 10px;
+  border-bottom-color: transparent;
+}
+.insight-person:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 10px;
+}
+.insight-person > .avatar {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
+.insight-person > span:not(.avatar) {
   flex: 1;
   min-width: 0;
 }
 .insight-people strong {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .insight-people small {
   display: block;
-  font-size: 11px;
+  margin-top: 3px;
+  font-size: 12px;
   color: var(--muted);
-  margin-top: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.insight-person > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition:
+    color 0.15s,
+    transform 0.15s;
+}
+.insight-person:hover > svg {
+  color: var(--ink);
+  transform: translate(2px, -2px);
+}
+.insight-people .insight-more {
+  width: auto;
+  margin: 8px 12px 0;
+}
+@media (max-width: 640px) {
+  .insight-drilldown > .dialog-heading {
+    padding: 14px 14px 14px 20px;
+  }
+  .insight-drill-intro {
+    padding: 14px 20px;
+  }
+  .insight-people,
+  .insight-drilldown .insight-sources {
+    padding: 6px 8px 16px;
+  }
 }
 .save-view-form {
   display: flex;
@@ -979,15 +969,15 @@
   .insight-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .insight-two-columns,
-  .change-grid {
+  .insight-two-columns {
     grid-template-columns: 1fr;
   }
   .insight-filterbar > label {
     flex: 1;
     min-width: 120px;
   }
-  .insight-filterbar select {
+  .insight-filterbar select,
+  .insight-filterbar .ui-select-trigger {
     max-width: 100%;
     width: 100%;
   }
@@ -1066,12 +1056,6 @@
   }
   .change-controls .insight-search {
     width: 100%;
-  }
-  .change-card {
-    padding: 16px;
-  }
-  .change-person > span:last-child:not(.avatar) {
-    margin-left: 43px;
   }
   .governance-register article {
     flex-wrap: wrap;
