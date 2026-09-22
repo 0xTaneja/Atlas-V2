@@ -11,6 +11,7 @@ import "./refinement.css";
 import "./engagement.css";
 import "./editorial.css";
 import "./spaces.css";
+import "./people.css";
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

@@ -1,0 +1,325 @@
+/* People directory cards, in the contributor-card style from code.html: a white card
+ * with a rounded avatar, warm chips, a follower matrix and a sage activity sparkline.
+ * Scoped to the grid view's cards, so the list layout, filters and pagination keep
+ * their own rules. Loaded after refinement.css. */
+.people-grid:not(.is-list) .person-card {
+  --pc-surface: #fff;
+  --pc-border: #e7e4dc;
+  --pc-border-soft: #f0eee8;
+  --pc-border-hover: #d5d0c3;
+  --pc-ink: #1b1e22;
+  --pc-subtle: #636b74;
+  --pc-muted: #8f97a0;
+  --pc-chip: #f8f7f3;
+  --pc-rose: #8c324e;
+  --pc-rose-hover: #73263e;
+  --pc-sage: #517f62;
+  --pc-sage-hover: #3d654c;
+  --pc-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  padding: 20px;
+  border: 1px solid var(--pc-border);
+  border-radius: 12px;
+  background: var(--pc-surface);
+  box-shadow:
+    0 1px 3px rgb(27 30 34 / 4%),
+    0 4px 12px rgb(27 30 34 / 2%);
+  transition:
+    transform 0.22s var(--pc-ease),
+    box-shadow 0.22s var(--pc-ease),
+    border-color 0.22s ease;
+}
+.people-grid:not(.is-list) .person-card:hover {
+  transform: translateY(-2.5px);
+  border-color: var(--pc-border-hover);
+  box-shadow:
+    0 6px 20px rgb(27 30 34 / 8%),
+    0 2px 6px rgb(27 30 34 / 4%);
+}
+.people-grid:not(.is-list) .person-card.is-comparing {
+  border-color: var(--pc-rose);
+  box-shadow: 0 0 0 1px var(--pc-rose);
+}
+
+/* Header: avatar, name, topic and the compare button */
+.people-grid:not(.is-list) .person-card .person-heading {
+  gap: 12px;
+}
+.people-grid:not(.is-list) .person-card .person-heading .avatar {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border-radius: 12px;
+  border: 1px solid var(--pc-border);
+  font-size: 13px;
+}
+.people-grid:not(.is-list) .person-card .person-heading strong {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--pc-ink);
+}
+.people-grid:not(.is-list) .person-card .topic-tag,
+.people-grid:not(.is-list) .person-card .identity-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--pc-subtle);
+}
+.people-grid:not(.is-list) .person-card .topic-tag i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--topic, var(--pc-muted));
+}
+.people-grid:not(.is-list) .person-compare {
+  top: 20px;
+  right: 20px;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--pc-border);
+  border-radius: 8px;
+  color: var(--pc-subtle);
+  background: var(--pc-surface);
+  transition:
+    color 0.15s,
+    border-color 0.15s,
+    background 0.15s;
+}
+.people-grid:not(.is-list) .person-compare:not(:disabled):hover {
+  color: var(--pc-ink);
+  border-color: color-mix(in srgb, var(--pc-ink) 30%, transparent);
+  background: #faf9f5;
+}
+.people-grid:not(.is-list) .person-card .person-open > p {
+  margin: 16px 0;
+  min-height: 40px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: color-mix(in srgb, var(--pc-ink) 90%, transparent);
+}
+
+/* Skill and space chips */
+.people-grid:not(.is-list) .person-card .person-skills {
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.people-grid:not(.is-list) .person-card .person-skills button,
+.people-grid:not(.is-list) .person-card .person-spaces button,
+.people-grid:not(.is-list) .person-card .person-skills > span,
+.people-grid:not(.is-list) .person-card .person-spaces > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--pc-border) 60%, transparent);
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--pc-subtle);
+  background: var(--pc-chip);
+  transition: border-color 0.15s;
+}
+.people-grid:not(.is-list) .person-card .person-skills button:hover,
+.people-grid:not(.is-list) .person-card .person-spaces button:hover {
+  border-color: var(--pc-border);
+  color: var(--pc-ink);
+}
+.people-grid:not(.is-list) .person-card .person-spaces {
+  gap: 8px;
+  margin-bottom: 16px;
+  font-size: 11px;
+}
+.people-grid:not(.is-list) .person-card .person-spaces i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.people-grid:not(.is-list) .person-card .no-membership {
+  border-style: dashed;
+  color: var(--pc-muted);
+}
+
+/* Activity status pill */
+.people-grid:not(.is-list) .person-card > .activity-summary {
+  margin-top: auto;
+  padding: 0 0 16px;
+  border: 0;
+}
+.people-grid:not(.is-list) .person-card .activity-summary .auto-status {
+  padding: 4px 10px;
+  border: 1px solid #eadbce;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #876034;
+  background: #f5efe6;
+}
+.people-grid:not(.is-list) .person-card .activity-summary .auto-status > i {
+  width: 6px;
+  height: 6px;
+  background: #9e7341;
+}
+.people-grid:not(.is-list) .person-card .activity-summary .is-active {
+  color: #3d654c;
+  border-color: #d5e2d8;
+  background: #eef4ef;
+}
+.people-grid:not(.is-list) .person-card .activity-summary .is-active > i {
+  background: var(--pc-sage);
+}
+.people-grid:not(.is-list) .person-card .activity-summary .activity-tag {
+  border-color: color-mix(in srgb, var(--pc-border) 60%, transparent);
+  background: var(--pc-chip);
+  border-radius: 6px;
+}
+
+/* Follower matrix */
+.people-grid:not(.is-list) .person-card > .follower-counts {
+  margin: 0;
+  padding: 14px 0 16px;
+  border-top: 1px solid color-mix(in srgb, var(--pc-border) 60%, transparent);
+}
+.people-grid:not(.is-list) .person-card .follower-counts small {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pc-subtle);
+}
+.people-grid:not(.is-list) .person-card .follower-counts b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pc-ink);
+}
+.people-grid:not(.is-list) .person-card .follower-provenance {
+  margin-top: 6px;
+  font-size: 10px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--pc-muted);
+}
+
+/* Actions, recency and the sparkline */
+.people-grid:not(.is-list) .person-card > .person-activity {
+  gap: 4px;
+  padding: 12px 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--pc-border) 60%, transparent);
+  font-size: 12px;
+  color: var(--pc-ink);
+}
+.people-grid:not(.is-list) .person-card .person-activity > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.people-grid:not(.is-list) .person-card .person-activity > span:first-child i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pc-muted);
+}
+.product-workspace
+  .person-card
+  .person-activity
+  > span:first-child
+  i.has-events {
+  background: var(--pc-rose);
+}
+.people-grid:not(.is-list)
+  .person-card
+  .person-activity
+  > span:first-child
+  small {
+  font-weight: 400;
+  color: var(--pc-subtle);
+}
+.people-grid:not(.is-list) .person-card .person-activity > span:nth-child(2) {
+  margin-left: 14px;
+  font-size: 11px;
+  color: var(--pc-subtle);
+}
+.people-grid:not(.is-list) .person-card .mini-rhythm {
+  height: 32px;
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+.people-grid:not(.is-list) .person-card .mini-rhythm > i {
+  border-radius: 2px 2px 0 0;
+  background: var(--pc-sage);
+  transform-origin: bottom center;
+  transition:
+    transform 0.15s ease,
+    background 0.15s ease;
+}
+.people-grid:not(.is-list) .person-card .mini-rhythm > i:hover {
+  transform: scaleY(1.12);
+  background: var(--pc-sage-hover);
+}
+
+/* Footer: social links and the profile link */
+.people-grid:not(.is-list) .person-card .person-footer {
+  margin: 16px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--pc-border) 60%, transparent);
+  background: none;
+}
+.people-grid:not(.is-list) .person-card .person-footer .curator-socials a {
+  color: var(--pc-muted);
+  transition: color 0.15s;
+}
+.people-grid:not(.is-list)
+  .person-card
+  .person-footer
+  .curator-socials
+  a:hover {
+  color: var(--pc-ink);
+}
+.people-grid:not(.is-list) .person-card .person-footer > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pc-rose);
+  transition: color 0.15s;
+}
+.people-grid:not(.is-list) .person-card .person-footer > button:hover {
+  color: var(--pc-rose-hover);
+}
+.people-grid:not(.is-list) .person-card .person-footer > button svg {
+  transition: transform 0.18s ease-out;
+}
+.people-grid:not(.is-list) .person-card .person-footer > button:hover svg {
+  transform: translate(2px, -2px);
+}
+
+@media (max-width: 640px) {
+  .people-grid:not(.is-list) .person-card {
+    padding: 16px;
+  }
+  .people-grid:not(.is-list) .person-compare {
+    top: 16px;
+    right: 16px;
+  }
+  .people-grid:not(.is-list) .person-card .person-heading .avatar {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .people-grid:not(.is-list) .person-card,
+  .people-grid:not(.is-list) .person-card .mini-rhythm > i,
+  .people-grid:not(.is-list) .person-card .person-footer > button svg {
+    transition: none;
+  }
+  .people-grid:not(.is-list) .person-card:hover,
+  .people-grid:not(.is-list) .person-card .mini-rhythm > i:hover,
+  .people-grid:not(.is-list) .person-card .person-footer > button:hover svg {
+    transform: none;
+  }
+}
