@@ -558,7 +558,7 @@ function ActivityWorkspaceBody({
             selected={period}
             onSelect={setPeriod}
           />
-          <div className="insight-metrics is-overview">
+          <div className="insight-metrics is-editorial">
             <Metric
               label="Recorded contributions"
               value={data.visible.length}
@@ -613,7 +613,7 @@ function ActivityWorkspaceBody({
               onClick={() => onNavigate("changes")}
             />
           </div>
-          <div className="insight-two-columns is-overview">
+          <div className="insight-two-columns is-editorial">
             <section className="insight-panel">
               <PanelTitle eyebrow="A CLOSER LOOK" title="Contribution mix" />
               <div className="contribution-mix">
@@ -844,32 +844,29 @@ function ActivityWorkspaceBody({
             title="From a proposal to a recorded outcome."
             detail="Inspect proposal authors, voting windows, recorded tallies and execution. Counts cover proposals created in the selected period by the selected population."
           />
-          <div className="insight-metrics">
+          <div className="insight-metrics is-editorial">
             <Metric
               label="Proposals observed"
-              value={count(governance.proposals.length)}
+              value={governance.proposals.length}
               detail="Distinct proposal IDs"
               onClick={() => setProposalFilter("all")}
             />
             <Metric
               label="Executed"
-              value={count(governance.executed.length)}
+              value={governance.executed.length}
               detail="Execution recorded by the source"
               onClick={() => setProposalFilter("Executed")}
             />
             <Metric
               label="Open for voting"
-              value={count(governance.states.get("Voting")?.length ?? 0)}
+              value={governance.states.get("Voting")?.length ?? 0}
               detail="At the snapshot timestamp"
               onClick={() => setProposalFilter("Voting")}
             />
             <Metric
               label="Median time to execution"
-              value={
-                governance.medianDays === null
-                  ? "—"
-                  : `${governance.medianDays.toFixed(1)}d`
-              }
+              value={governance.medianDays ?? "—"}
+              format={(n) => `${n.toFixed(1)}d`}
               detail={`${governance.executed.length} executed proposals · creation to execution`}
               onClick={() => setProposalFilter("Executed")}
             />
@@ -1126,11 +1123,13 @@ function ActivityWorkspaceBody({
 function Metric({
   label,
   value,
+  format,
   detail,
   onClick,
 }: {
   label: string;
   value: number | string;
+  format?: (n: number) => string;
   detail: string;
   onClick: () => void;
 }) {
@@ -1141,7 +1140,11 @@ function Metric({
         <ArrowUpRight size={14} />
       </span>
       <strong>
-        {typeof value === "number" ? <AnimatedNumber value={value} /> : value}
+        {typeof value === "number" ? (
+          <AnimatedNumber value={value} format={format} />
+        ) : (
+          value
+        )}
       </strong>
       <small>{detail}</small>
     </button>
