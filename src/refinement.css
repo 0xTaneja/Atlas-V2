@@ -175,7 +175,6 @@
 }
 .product-workspace .insight-panel,
 .product-workspace .insight-metric,
-.product-workspace .change-card,
 .product-workspace .person-card,
 .product-workspace .story-timeline,
 .product-workspace .story-spaces {
@@ -272,15 +271,6 @@
 }
 .product-workspace .contribution-mix button:nth-child(3n) i b {
   background: var(--accent);
-}
-.product-workspace .change-person > span:last-child:not(.avatar) {
-  background: var(--forest-soft);
-  color: var(--forest);
-}
-.product-workspace .change-quieter .change-person > span:last-child,
-.product-workspace .change-decreased .change-person > span:last-child {
-  background: #f2e5dc;
-  color: #7b4938;
 }
 .product-workspace .mini-rhythm i {
   background: #73937a;

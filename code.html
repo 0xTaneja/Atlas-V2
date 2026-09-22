@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Contributor Velocity Card — Editorial Luxe Specification &amp; Design Tokens</title>
+<!-- Tailwind CSS CDN with forms and container queries plugins -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              sage: '#2F5244',
+              sageLight: '#3D6554',
+              surgeMuted: '#CBD5CD',
+              cardBg: '#FFFFFF',
+              canvasBg: '#F8F9FA'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'Plus Jakarta Sans', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'SF Mono', 'Menlo', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+<!-- BEGIN: Custom Styles -->
+<style data-purpose="custom-shadows">
+    .card-luxe-shadow {
+      box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.04), 0 8px 10px -6px rgba(0, 0, 0, 0.02);
+    }
+    .spec-badge {
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
+  </style>
+<style data-purpose="histogram-animations">
+    .histogram-bar {
+      transform-origin: bottom;
+      transition: transform 0.25s ease, opacity 0.2s ease;
+    }
+    .histogram-bar:hover {
+      transform: scaleY(1.08);
+      filter: brightness(1.1);
+    }
+  </style>
+<!-- END: Custom Styles -->
+</head>
+<body class="bg-[#F6F7F9] text-gray-900 font-sans min-h-screen antialiased selection:bg-emerald-100 selection:text-emerald-900 pb-20">
+<!-- BEGIN: MainHeader -->
+<header class="border-b border-gray-200/80 bg-white/80 backdrop-blur-md sticky top-0 z-30 px-6 py-4">
+<div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+<div class="flex items-center gap-3">
+<span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-950 text-white font-mono text-xs font-semibold shadow-sm">
+          DS
+        </span>
+<div>
+<div class="flex items-center gap-2">
+<h1 class="text-base font-semibold text-gray-900 tracking-tight">
+              Contributor Velocity Card — Editorial Luxe Specification &amp; Design Tokens
+            </h1>
+<span class="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium border border-emerald-200">
+              v1.0.4 Ready
+            </span>
+</div>
+<p class="text-xs text-gray-500 mt-0.5">
+            Precise dimensions, token palette, typography hierarchy, and interactive states for production engineering handoff.
+          </p>
+</div>
+</div>
+<div class="flex items-center gap-2 self-start md:self-auto">
+<button class="text-xs font-mono px-3 py-1.5 rounded-md border border-gray-200 text-gray-600 bg-white hover:bg-gray-50 transition shadow-sm" onclick="navigator.clipboard.writeText('#2F5244')">
+          Copy Primary Hex: <span class="text-emerald-700 font-semibold">#2F5244</span>
+</button>
+<span class="text-xs text-gray-400 font-mono hidden sm:inline">| Component: &lt;VelocityCard /&gt;</span>
+</div>
+</div>
+</header>
+<!-- END: MainHeader -->
+<main class="max-w-7xl mx-auto px-4 sm:px-6 mt-8 space-y-12">
+<!-- BEGIN: ShowcaseHero -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+<!-- Left Column: Pixel Perfect Card Showcase -->
+<div class="lg:col-span-6 flex flex-col items-center justify-center p-6 sm:p-10 rounded-3xl bg-gradient-to-b from-[#FBFBFC] to-[#F1F3F6] border border-gray-200/70 relative overflow-hidden">
+<!-- Measurement Tag Overlay Top -->
+<div class="w-full flex items-center justify-between text-[11px] font-mono text-gray-400 mb-4 px-2 select-none">
+<span class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+            LIVE RENDER (430px)
+          </span>
+<span>H: content-fit (~455px)</span>
+</div>
+<!-- Dimension Indicator Bar -->
+<div class="w-[430px] max-w-full flex items-center gap-2 mb-3 text-[10px] font-mono text-gray-400 select-none">
+<div class="h-1.5 w-full border-b border-t border-dashed border-gray-300 relative flex items-center justify-center">
+<span class="bg-[#F6F7F9] px-2 text-[10px] text-gray-500 font-medium">430 px width</span>
+</div>
+</div>
+<!-- ============================================== -->
+<!-- LIVE HIGH-FIDELITY COMPONENT CARD (EXACT MATCH) -->
+<!-- ============================================== -->
+<!-- BEGIN: ContributorCardComponent -->
+<div class="w-full max-w-[430px] bg-white rounded-[24px] border border-[#E5E7EB] card-luxe-shadow p-7 relative transition-all duration-300 hover:shadow-xl hover:border-gray-300" data-purpose="contributor-velocity-card">
+<!-- Card Header: Profile Info & Status Pill -->
+<div class="flex items-start justify-between mb-8">
+<div class="flex items-center gap-3.5">
+<!-- Kevin's Avatar -->
+<div class="relative shrink-0">
+<img alt="Kevin" class="w-12 h-12 rounded-full object-cover ring-2 ring-gray-100 shadow-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD1YtU9vOreMrKVQENM2IsxFCOuM6CJ8wC3dxLdJAy2p1qHNn3LFTREeYZcXeIzU_GE0gXRxPICn-KbpI0EJybyILQ28d-9YB3Y9n5OoEs6gLRMiGTwHmCdVkoGwit9ODoeNuTf8R7iTyu8gbyMCCxGa2PhXROkacrUtGHiLRxYj9O4h5_cVTef1UL7_-ERYonNxEBSU9fq0jcOoxdzhI7ACeDgymJ5ajxz_h3eChgCN9XnfgL_m8aZeacO7AO3Zjt9Heo"/>
+</div>
+<!-- Name and Role -->
+<div>
+<div class="flex items-center gap-1 group cursor-pointer">
+<h3 class="font-semibold text-gray-900 text-base leading-snug group-hover:text-emerald-950">Kevin</h3>
+<svg aria-hidden="true" class="w-3.5 h-3.5 text-gray-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M7 17L17 7M17 7H7M17 7V17" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"></path>
+</svg>
+</div>
+<p class="text-xs text-gray-500 font-normal tracking-tight mt-0.5">
+                  Core maintainer • Frontend
+                </p>
+</div>
+</div>
+<!-- "First observed" Badge -->
+<span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-[#F0FDF4] text-[#15803D] border border-[#DCFCE7] shadow-xs">
+              First observed
+            </span>
+</div>
+<!-- Metrics Comparison Section: 90D Before vs Now -->
+<div class="grid grid-cols-12 items-center mb-8 pb-1">
+<!-- Left: Previous 90D -->
+<div class="col-span-5">
+<span class="block text-[11px] font-semibold text-gray-400 tracking-wider uppercase mb-1">
+                PREVIOUS 90D
+              </span>
+<div class="text-[40px] leading-tight font-light text-gray-400 tracking-tight">
+                0
+              </div>
+<span class="text-xs text-gray-400 mt-1 block">
+                0 active days
+              </span>
+</div>
+<!-- Center: Directional Arrow Bubble -->
+<div class="col-span-2 flex justify-center">
+<div class="w-8 h-8 rounded-full border border-gray-200/90 bg-white flex items-center justify-center text-emerald-700 shadow-xs">
+<svg class="w-4 h-4 text-emerald-800" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M14 5l7 7m0 0l-7 7m7-7H3" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+</div>
+<!-- Right: Latest 90D (High Velocity) -->
+<div class="col-span-5 text-right">
+<span class="block text-[11px] font-semibold text-gray-500 tracking-wider uppercase mb-1">
+                LATEST 90D
+              </span>
+<div class="text-[40px] leading-tight font-bold text-gray-900 tracking-tight">
+                593
+              </div>
+<div class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 mt-1">
+<span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+<span>10 active days</span>
+</div>
+</div>
+</div>
+<!-- Surge Distribution Histogram Section -->
+<div class="mb-7">
+<div class="flex items-center justify-between text-xs mb-3">
+<span class="text-gray-400 font-medium">90-day distribution timeline</span>
+<span class="text-emerald-800 font-semibold tracking-tight">Surge window</span>
+</div>
+<!-- 12-Bar Progressive Histogram matching exact snapshot distribution -->
+<div class="h-16 flex items-end justify-between gap-1.5 pt-2">
+<!-- Early inactive / minimal activity bars -->
+<div class="histogram-bar w-full h-[4px] rounded-t-sm bg-gray-100" title="Day 1-7: 0"></div>
+<div class="histogram-bar w-full h-[4px] rounded-t-sm bg-gray-100" title="Day 8-15: 0"></div>
+<div class="histogram-bar w-full h-[4px] rounded-t-sm bg-gray-100" title="Day 16-22: 0"></div>
+<div class="histogram-bar w-full h-[4px] rounded-t-sm bg-gray-100" title="Day 23-30: 0"></div>
+<div class="histogram-bar w-full h-[4px] rounded-t-sm bg-gray-100" title="Day 31-37: 0"></div>
+<div class="histogram-bar w-full h-[4px] rounded-t-sm bg-gray-100" title="Day 38-45: 0"></div>
+<div class="histogram-bar w-full h-[4px] rounded-t-sm bg-gray-100" title="Day 46-52: 0"></div>
+<div class="histogram-bar w-full h-[5px] rounded-t-sm bg-gray-200" title="Day 53-60: 1"></div>
+<!-- Gradual ramp-up -->
+<div class="histogram-bar w-full h-[10px] rounded-t-sm bg-[#CCD8D2]" title="Day 61-68: 18"></div>
+<!-- Steep Surge peak (deep forest/sage green) -->
+<div class="histogram-bar w-full h-[22px] rounded-t-sm bg-[#446A59]" title="Day 69-75: 96"></div>
+<div class="histogram-bar w-full h-[38px] rounded-t-sm bg-[#375A4B]" title="Day 76-83: 198"></div>
+<div class="histogram-bar w-full h-[58px] rounded-t-sm bg-[#244236]" title="Day 84-90: 280"></div>
+</div>
+</div>
+<!-- Informational Footnote -->
+<div class="flex items-start gap-2.5 text-xs text-gray-500 leading-relaxed mb-6 pt-1">
+<svg class="w-4 h-4 text-gray-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+<p>
+              Their earliest matching contribution appears in this window. Earlier history may be incomplete.
+            </p>
+</div>
+<!-- Card Footer Actions Bar -->
+<div class="pt-4 border-t border-gray-100 flex items-center justify-between">
+<a class="text-xs font-semibold text-gray-800 hover:text-black flex items-center gap-1.5 transition-colors group" href="#inspect">
+<span>Inspect contributions</span>
+<svg class="w-3 h-3 text-gray-400 group-hover:text-gray-800 group-hover:translate-x-0.5 transition-all" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path>
+</svg>
+</a>
+<span class="font-mono text-[11px] text-gray-400 tracking-wider">
+              ID: #0824
+            </span>
+</div>
+</div>
+<!-- END: ContributorCardComponent -->
+</div>
+<!-- Right Column: Specs & Engineering Parameter Panel -->
+<div class="lg:col-span-6 space-y-6">
+<!-- Dimensional Geometry Box -->
+<div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs">
+<div class="flex items-center justify-between mb-4">
+<h2 class="text-sm font-bold text-gray-900 tracking-tight uppercase">Dimension &amp; Surface Geometry</h2>
+<span class="text-xs font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">Auto Layout</span>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+<div class="p-3 rounded-lg bg-gray-50 border border-gray-100">
+<span class="text-gray-400 font-mono text-[10px] uppercase block">Card Width</span>
+<span class="font-mono font-semibold text-gray-800">430px <span class="text-gray-400 font-normal">fixed / max</span></span>
+</div>
+<div class="p-3 rounded-lg bg-gray-50 border border-gray-100">
+<span class="text-gray-400 font-mono text-[10px] uppercase block">Height</span>
+<span class="font-mono font-semibold text-gray-800">~455px <span class="text-gray-400 font-normal">auto-fit</span></span>
+</div>
+<div class="p-3 rounded-lg bg-gray-50 border border-gray-100">
+<span class="text-gray-400 font-mono text-[10px] uppercase block">Corner Radius</span>
+<span class="font-mono font-semibold text-gray-800">24px <span class="text-gray-400 font-normal">(rounded-3xl)</span></span>
+</div>
+<div class="p-3 rounded-lg bg-gray-50 border border-gray-100">
+<span class="text-gray-400 font-mono text-[10px] uppercase block">Internal Padding</span>
+<span class="font-mono font-semibold text-gray-800">28px <span class="text-gray-400 font-normal">(p-7)</span></span>
+</div>
+<div class="p-3 rounded-lg bg-gray-50 border border-gray-100">
+<span class="text-gray-400 font-mono text-[10px] uppercase block">Border Outline</span>
+<span class="font-mono font-semibold text-gray-800">1px #E5E7EB</span>
+</div>
+<div class="p-3 rounded-lg bg-gray-50 border border-gray-100">
+<span class="text-gray-400 font-mono text-[10px] uppercase block">Avatar Size</span>
+<span class="font-mono font-semibold text-gray-800">48 × 48px circle</span>
+</div>
+</div>
+</div>
+<!-- Token Swatches Section -->
+<div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs">
+<h2 class="text-sm font-bold text-gray-900 tracking-tight uppercase mb-4">Design Token Palette</h2>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+<!-- Swatch: Surge Peak -->
+<div class="flex items-center gap-3 p-2.5 rounded-xl border border-gray-100 bg-gray-50/70">
+<div class="w-10 h-10 rounded-lg bg-[#244236] shrink-0 shadow-xs"></div>
+<div class="min-w-0">
+<span class="text-xs font-semibold text-gray-800 block truncate">Surge Peak / Forest</span>
+<span class="text-[11px] font-mono text-gray-500">#244236 • rgb(36, 66, 54)</span>
+</div>
+</div>
+<!-- Swatch: Surge Mid Ramp -->
+<div class="flex items-center gap-3 p-2.5 rounded-xl border border-gray-100 bg-gray-50/70">
+<div class="w-10 h-10 rounded-lg bg-[#375A4B] shrink-0 shadow-xs"></div>
+<div class="min-w-0">
+<span class="text-xs font-semibold text-gray-800 block truncate">Surge Mid Ramp</span>
+<span class="text-[11px] font-mono text-gray-500">#375A4B • rgb(55, 90, 75)</span>
+</div>
+</div>
+<!-- Swatch: Active Metric Green -->
+<div class="flex items-center gap-3 p-2.5 rounded-xl border border-gray-100 bg-gray-50/70">
+<div class="w-10 h-10 rounded-lg bg-[#10B981] shrink-0 shadow-xs"></div>
+<div class="min-w-0">
+<span class="text-xs font-semibold text-gray-800 block truncate">Active Indicator</span>
+<span class="text-[11px] font-mono text-gray-500">#10B981 • emerald-500</span>
+</div>
+</div>
+<!-- Swatch: Pill Surface -->
+<div class="flex items-center gap-3 p-2.5 rounded-xl border border-gray-100 bg-gray-50/70">
+<div class="w-10 h-10 rounded-lg bg-[#F0FDF4] border border-[#DCFCE7] shrink-0"></div>
+<div class="min-w-0">
+<span class="text-xs font-semibold text-gray-800 block truncate">Badge Surface Pill</span>
+<span class="text-[11px] font-mono text-gray-500">#F0FDF4 / #15803D</span>
+</div>
+</div>
+<!-- Swatch: Inactive Metric Gray -->
+<div class="flex items-center gap-3 p-2.5 rounded-xl border border-gray-100 bg-gray-50/70">
+<div class="w-10 h-10 rounded-lg bg-gray-400 shrink-0"></div>
+<div class="min-w-0">
+<span class="text-xs font-semibold text-gray-800 block truncate">Zero State / Muted</span>
+<span class="text-[11px] font-mono text-gray-500">#9CA3AF • gray-400</span>
+</div>
+</div>
+<!-- Swatch: Primary Text -->
+<div class="flex items-center gap-3 p-2.5 rounded-xl border border-gray-100 bg-gray-50/70">
+<div class="w-10 h-10 rounded-lg bg-[#111827] shrink-0"></div>
+<div class="min-w-0">
+<span class="text-xs font-semibold text-gray-800 block truncate">Primary Label Text</span>
+<span class="text-[11px] font-mono text-gray-500">#111827 • gray-900</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Typography & Layout Spec Details -->
+<div class="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs">
+<h2 class="text-sm font-bold text-gray-900 tracking-tight uppercase mb-3">Typography System</h2>
+<div class="space-y-2.5 text-xs">
+<div class="flex items-center justify-between py-1.5 border-b border-gray-100">
+<span class="text-gray-500">Velocity Metric Number</span>
+<span class="font-mono font-medium text-gray-800">40px / 1.05 Leading / Bold (Current) vs Light 300 (Previous)</span>
+</div>
+<div class="flex items-center justify-between py-1.5 border-b border-gray-100">
+<span class="text-gray-500">Contributor Name</span>
+<span class="font-mono font-medium text-gray-800">16px / SemiBold 600 / Letter-spacing -0.01em</span>
+</div>
+<div class="flex items-center justify-between py-1.5 border-b border-gray-100">
+<span class="text-gray-500">Section Label Taxonomy</span>
+<span class="font-mono font-medium text-gray-800">11px / Medium 600 uppercase / Tracking +0.05em</span>
+</div>
+<div class="flex items-center justify-between py-1.5">
+<span class="text-gray-500">Contributor ID &amp; Timeline</span>
+<span class="font-mono font-medium text-gray-800">JetBrains Mono 11px / Regular 400</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- END: ShowcaseHero -->
+<!-- BEGIN: CodeHandoffSection -->
+<section class="bg-white rounded-2xl border border-gray-200 p-6 md:p-8 shadow-xs">
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+<div>
+<h2 class="text-base font-bold text-gray-900">Engineering Tailwind Implementation Snippet</h2>
+<p class="text-xs text-gray-500 mt-0.5">Ready to paste into React, Vue, Svelte, or Astro design system.</p>
+</div>
+<span class="inline-flex items-center gap-1.5 text-xs text-gray-600 bg-gray-100 px-3 py-1 rounded-md font-mono">
+          HTML5 + Tailwind v3.4
+        </span>
+</div>
+<!-- Code Snippet Box -->
+<pre class="bg-gray-950 text-gray-200 text-xs font-mono p-5 rounded-xl overflow-x-auto leading-relaxed border border-gray-800"><code>&lt;!-- Velocity Contributor Card: Kevin --&gt;
+&lt;div class="w-full max-w-[430px] bg-white rounded-[24px] border border-[#E5E7EB] p-7 shadow-[0_10px_30px_-5px_rgba(0,0,0,0.04)]"&gt;
+  &lt;!-- Profile Header --&gt;
+  &lt;div class="flex items-start justify-between mb-8"&gt;
+    &lt;div class="flex items-center gap-3.5"&gt;
+      &lt;img src="https://lh3.googleusercontent.com/aida-public/AB6AXuDspvom8ftfGHxlAEOy-7kvNNQbQKPtHCr_dAjeqrHb3KFZBDyWcDNPpACvXPq2fGnuPIdICPAGbTjg8lapXsxdz2M36GQyIA_WrLblN8_h30nQRW9DSDkCXn2w63bhnNQ0OsmcI_D_XkX6bDf3cN9c6NtmlqXdD0M-2s1Edr4VhdtMo6HtRFur4SbUexj-qzoVH_eoLQMNWHitpZVc-NgKn7UuUfSH3gTS_i-giT7_ndaf8altkpTQ5zC3K_PYr_WB3fw" alt="Kevin" class="w-12 h-12 rounded-full object-cover" /&gt;
+      &lt;div&gt;
+        &lt;h3 class="font-semibold text-gray-900 text-base"&gt;Kevin &amp;#8599;&lt;/h3&gt;
+        &lt;p class="text-xs text-gray-500"&gt;Core maintainer &amp;bull; Frontend&lt;/p&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;span class="px-3 py-1 rounded-full text-xs font-medium bg-[#F0FDF4] text-[#15803D] border border-[#DCFCE7]"&gt;
+      First observed
+    &lt;/span&gt;
+  &lt;/div&gt;
+
+  &lt;!-- Metrics Row --&gt;
+  &lt;div class="grid grid-cols-12 items-center mb-8"&gt;
+    &lt;div class="col-span-5"&gt;
+      &lt;span class="block text-[11px] font-semibold text-gray-400 tracking-wider uppercase"&gt;PREVIOUS 90D&lt;/span&gt;
+      &lt;div class="text-[40px] font-light text-gray-400"&gt;0&lt;/div&gt;
+      &lt;span class="text-xs text-gray-400"&gt;0 active days&lt;/span&gt;
+    &lt;/div&gt;
+    &lt;div class="col-span-2 flex justify-center"&gt;
+      &lt;div class="w-8 h-8 rounded-full border border-gray-200 flex items-center justify-center"&gt;&amp;rarr;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div class="col-span-5 text-right"&gt;
+      &lt;span class="block text-[11px] font-semibold text-gray-500 tracking-wider uppercase"&gt;LATEST 90D&lt;/span&gt;
+      &lt;div class="text-[40px] font-bold text-gray-900"&gt;593&lt;/div&gt;
+      &lt;span class="text-xs font-semibold text-emerald-700"&gt;&amp;#9679; 10 active days&lt;/span&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;!-- 12-Bar Surge Histogram --&gt;
+  &lt;div class="mb-7"&gt;
+    &lt;div class="flex justify-between text-xs mb-3"&gt;
+      &lt;span class="text-gray-400"&gt;90-day distribution timeline&lt;/span&gt;
+      &lt;span class="text-emerald-800 font-semibold"&gt;Surge window&lt;/span&gt;
+    &lt;/div&gt;
+    &lt;div class="h-16 flex items-end justify-between gap-1.5"&gt;
+      &lt;!-- 8 baseline gray bars + 4 ramping deep emerald bars --&gt;
+      &lt;div class="w-full h-1 bg-gray-100 rounded-t"&gt;&lt;/div&gt;
+      ...
+      &lt;div class="w-full h-[58px] bg-[#244236] rounded-t"&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;</code></pre>
+</section>
+<!-- END: CodeHandoffSection -->
+</main>
+<!-- BEGIN: PageFooter -->
+<footer class="mt-16 text-center text-xs text-gray-400 font-mono">
+<p>Component Spec Sheet • Editorial Luxe Contributor System • Matching https://lh3.googleusercontent.com/aida-public/AB6AXuDGOyHBUs_vANdhYb4CCXeSohu-Z5Op1fSZRSFYhqPXObmaZ-7MPI2pO5k9nndkEi-OSIRCnWcG0yS4nACfKn17zA3NzyeJJ8o_kXONurBVdvbW1tGzfQXu3iei6EAe2-jPhtaI6keh-bMuXVJpGzblTQakke9C7ovlVn-flDqGQLKdrxI1y5PMHVqbM0FNP8ZezDAak-m3bfoAdyigazgy2bTYxF7FEPZ1IQ0do7GTTWGVOIn9wQAQBZQJWW9TBcJiRn4</p>
+</footer>
+<!-- END: PageFooter -->
+</body></html>

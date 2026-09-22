@@ -43,13 +43,14 @@ import {
   type PersonActivity,
 } from "../shared/analytics";
 import {
+  activityPeriods,
   inPeriod,
   periodLabel,
   type ActivityPeriod,
 } from "../shared/contribution-story";
 import { geoProposalUrl } from "../shared/spaces";
 import { Avatar, ago, date, download, eventIcon } from "./DataViews";
-import { DirectoryPulse, ActivityRibbon } from "./ContributionStory";
+import { DirectoryPulse } from "./ContributionStory";
 import TraceDialog from "./TraceDialog";
 import EngagementStats from "./EngagementStats";
 import AnimatedNumber from "./AnimatedNumber";
@@ -1271,7 +1272,8 @@ function ChangeCard({
   onInspect: () => void;
 }) {
   const label = deltaLabel(row, days);
-  const scale = Math.max(row.previous.length, row.current.length, 1);
+  const periods = activityPeriods(row.current, days, asOf, 12);
+  const peak = Math.max(1, ...periods.map((p) => p.events.length));
   return (
     <m.article
       className="change-card"
@@ -1279,68 +1281,92 @@ function ChangeCard({
       {...enter(index)}
       whileHover={{ y: -3 }}
     >
-      <div className="change-card-accent" aria-hidden="true" />
-      <div className="change-person">
+      <header className="change-person">
         <Avatar curator={row.curator} />
-        <button onClick={() => onCurator(row.curator.id)}>
-          {row.curator.name}
-          <ArrowUpRight size={14} />
-        </button>
+        <div className="change-name">
+          <button onClick={() => onCurator(row.curator.id)}>
+            {row.curator.name}
+            <ArrowUpRight size={14} />
+          </button>
+          <small>
+            {row.last
+              ? `Last active ${ago(row.last.occurredAt)}`
+              : "No recorded activity"}{" "}
+            · {count(row.all.length)} actions
+          </small>
+        </div>
         <span className="change-chip">
           {stateIcon(row.change, 12)}
           {changeLabels[row.change]}
         </span>
-      </div>
-      <div className="change-delta">
-        <m.strong
-          initial={{ opacity: 0, scale: 0.7 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ ...spring, delay: 0.15 + stagger(index) }}
-        >
-          {label.text}
-        </m.strong>
-        <span>{label.sub}</span>
-      </div>
-      <div className="change-bars">
-        <div className="change-bar-row">
+      </header>
+      <div className="change-compare">
+        <div className="change-window is-previous">
           <small>Previous {days}d</small>
-          <i className="change-bar-track">
-            <m.span
-              className="change-bar is-previous"
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: row.previous.length / scale }}
-              transition={{ ...spring, delay: 0.1 + stagger(index) }}
-            />
-          </i>
-          <b>
+          <strong>
             <AnimatedNumber
               value={row.previous.length}
               duration={0.6}
               delay={stagger(index)}
             />
-          </b>
+          </strong>
+          <span>{count(row.previousDays)} active days</span>
         </div>
-        <div className="change-bar-row">
+        <m.span
+          className="change-arrow"
+          aria-hidden="true"
+          initial={{ opacity: 0, scale: 0.6 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ ...spring, delay: 0.15 + stagger(index) }}
+        >
+          <ArrowRight size={15} />
+        </m.span>
+        <div className="change-window is-latest">
           <small>Latest {days}d</small>
-          <i className="change-bar-track">
-            <m.span
-              className="change-bar is-current"
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: row.current.length / scale }}
-              transition={{ ...spring, delay: 0.22 + stagger(index) }}
-            />
-          </i>
-          <b>
+          <strong>
             <AnimatedNumber
               value={row.current.length}
               duration={0.6}
               delay={0.1 + stagger(index)}
             />
-          </b>
+          </strong>
+          <span>
+            <i aria-hidden="true" />
+            {count(row.activeDays)} active days
+          </span>
         </div>
       </div>
-      <ActivityRibbon events={row.current} days={days} asOf={asOf} compact />
-      <p>{changeExplanation(row, days)}</p>
+      <div className="change-timeline">
+        <div className="change-timeline-head">
+          <span>{days}-day distribution timeline</span>
+          <b title={label.sub}>{label.text}</b>
+        </div>
+        <div
+          className="change-histogram"
+          aria-label={`${row.current.length} actions in the latest ${days} days. ${label.sub}`}
+        >
+          {periods.map((p, i) => {
+            const share = p.events.length / peak;
+            return (
+              <m.i
+                key={p.start}
+                title={`${periodLabel(p)}: ${count(p.events.length)}`}
+                data-empty={p.events.length ? undefined : ""}
+                style={{
+                  height: p.events.length ? `${Math.max(12, share * 100)}%` : 4,
+                }}
+                initial={{ scaleY: 0 }}
+                animate={{ scaleY: 1 }}
+                transition={{ ...spring, delay: 0.1 + stagger(index) + i * 0.02 }}
+              />
+            );
+          })}
+        </div>
+      </div>
+      <p className="change-note">
+        <Info size={15} />
+        {changeExplanation(row, days)}
+      </p>
       <footer>
         <button className="text-link" onClick={onInspect}>
           Inspect contributions <ChevronRight size={14} />
