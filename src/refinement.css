@@ -890,7 +890,7 @@
   --rail-active: #f2dfe7;
 }
 .product-workspace .community-pulse {
-  background: linear-gradient(118deg, #29483e 20%, #38483f 66%, #704054 100%);
+  background: #263f35;
 }
 .product-workspace .insight-tabs button.active,
 .product-workspace .tabs button.active {
