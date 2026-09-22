@@ -26,6 +26,14 @@
   margin: 0 auto;
   padding: 0 28px 36px;
 }
+/* .directory-content already scrolls, so the body is not a second scroll
+ * container. It is the containing block for absolutely positioned children
+ * (e.g. AnimatedNumber's .sr-only text): without one they are placed against
+ * the page and stretch it, giving the window its own scrollbar. */
+.workspace-body.intelligence-workspace {
+  position: relative;
+  overflow: visible;
+}
 .insight-tabs {
   display: flex;
   gap: 22px;
@@ -900,7 +908,8 @@
     flex: 1;
     min-width: 120px;
   }
-  .insight-filterbar select {
+  .insight-filterbar select,
+  .insight-filterbar .ui-select-trigger {
     max-width: 100%;
     width: 100%;
   }
