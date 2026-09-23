@@ -1358,6 +1358,7 @@ export default function App() {
                   snapshot={snapshot}
                   days={days}
                   view={view as AnalyticsView}
+                  editor={editor}
                   onDays={setDays}
                   onNavigate={navigate}
                   onCurator={openCurator}
