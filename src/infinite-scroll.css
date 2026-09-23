@@ -1,0 +1,60 @@
+/* The status line that ends every growing list (src/InfiniteScroll.tsx). It is
+ * also the sentinel: the next batch loads as it approaches the visible area. */
+.infinite-scroll {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px 0 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.infinite-progress {
+  position: relative;
+  flex-shrink: 0;
+  width: 64px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+.infinite-progress i {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.infinite-scroll.is-complete::before,
+.infinite-scroll.is-complete::after {
+  content: "";
+  flex: 0 1 48px;
+  height: 1px;
+  background: var(--line);
+}
+.queue-list > .infinite-scroll {
+  padding: 14px 0 10px;
+  font-size: 11px;
+}
+
+/* Feeds with more of the page below them scroll in place, so what follows
+ * stays reachable however far the feed grows. */
+.story-events,
+.changed-entities {
+  max-height: min(560px, 70vh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c7cec4 transparent;
+}
+.changed-entities {
+  margin: 12px 0;
+  padding-right: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .infinite-progress i {
+    transition: none;
+  }
+}

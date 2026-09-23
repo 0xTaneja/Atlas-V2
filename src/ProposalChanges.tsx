@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import InfiniteScroll from "./InfiniteScroll";
 import type { Proposal } from "../shared/model";
 import type { ProposalContent } from "../shared/proposal-content";
 import { geoProposalUrl } from "../shared/spaces";
@@ -124,55 +125,75 @@ export default function ProposalChanges({ proposal }: { proposal: Proposal }) {
           </a>
         </div>
       )}
-      {content?.entities.map((entity) => (
-        <article className="changed-entity" key={entity.entityId}>
-          <h4>{entity.name || "Untitled entity"}</h4>
-          {entity.values.map((value, i) => (
-            <Change
-              key={`${value.propertyId}:${i}`}
-              label={value.propertyName || `Property ${value.propertyId}`}
-              before={value.before}
-              after={value.after}
-            />
+      {!!content?.entities.length && (
+        // Changes scroll in their own panel: the proposal timeline and actions
+        // below stay reachable however many pages load.
+        <div className="changed-entities">
+          {content.entities.map((entity) => (
+            <article className="changed-entity" key={entity.entityId}>
+              <h4>{entity.name || "Untitled entity"}</h4>
+              {entity.values.map((value, i) => (
+                <Change
+                  key={`${value.propertyId}:${i}`}
+                  label={value.propertyName || `Property ${value.propertyId}`}
+                  before={value.before}
+                  after={value.after}
+                />
+              ))}
+              {entity.relations.map((relation) => (
+                <Change
+                  key={relation.relationId}
+                  label={`${relation.typeName || "Relation"} · ${relation.changeType.toLowerCase()}`}
+                  before={
+                    relation.before
+                      ? (relation.before.toEntityName ||
+                          relation.before.toEntityId) +
+                        (relation.before.position
+                          ? ` · position ${relation.before.position}`
+                          : "")
+                      : null
+                  }
+                  after={
+                    relation.after
+                      ? (relation.after.toEntityName ||
+                          relation.after.toEntityId) +
+                        (relation.after.position
+                          ? ` · position ${relation.after.position}`
+                          : "")
+                      : null
+                  }
+                />
+              ))}
+              {entity.blocks.map((block) => (
+                <Change
+                  key={block.id}
+                  label={block.type.replace("Block", " block")}
+                  before={block.before}
+                  after={block.after}
+                />
+              ))}
+              <details className="source-details">
+                <summary>Entity reference</summary>
+                <code>{entity.entityId}</code>
+              </details>
+            </article>
           ))}
-          {entity.relations.map((relation) => (
-            <Change
-              key={relation.relationId}
-              label={`${relation.typeName || "Relation"} · ${relation.changeType.toLowerCase()}`}
-              before={
-                relation.before
-                  ? (relation.before.toEntityName ||
-                      relation.before.toEntityId) +
-                    (relation.before.position
-                      ? ` · position ${relation.before.position}`
-                      : "")
-                  : null
-              }
-              after={
-                relation.after
-                  ? (relation.after.toEntityName || relation.after.toEntityId) +
-                    (relation.after.position
-                      ? ` · position ${relation.after.position}`
-                      : "")
-                  : null
-              }
+          {!error && (
+            <InfiniteScroll
+              shown={content.entities.length}
+              total={Math.max(
+                content.pagination.totalEntities,
+                content.entities.length,
+              )}
+              more={content.pagination.hasMore}
+              busy={busy}
+              noun="changed entities"
+              onMore={() => void load(content.pagination.cursor ?? undefined)}
             />
-          ))}
-          {entity.blocks.map((block) => (
-            <Change
-              key={block.id}
-              label={block.type.replace("Block", " block")}
-              before={block.before}
-              after={block.after}
-            />
-          ))}
-          <details className="source-details">
-            <summary>Entity reference</summary>
-            <code>{entity.entityId}</code>
-          </details>
-        </article>
-      ))}
-      {busy && (
+          )}
+        </div>
+      )}
+      {busy && !content && (
         <p className="reader-loading" role="status">
           Loading proposed data from Geo…
         </p>
@@ -182,15 +203,6 @@ export default function ProposalChanges({ proposal }: { proposal: Proposal }) {
           This proposal has no entity changes in Geo’s data comparison.
           Membership and permission changes are listed in the proposal actions.
         </p>
-      )}
-      {content?.pagination.hasMore && !busy && !error && (
-        <button
-          className="secondary full-width"
-          onClick={() => void load(content.pagination.cursor!)}
-        >
-          Load more changes · {content.entities.length} of{" "}
-          {content.pagination.totalEntities}
-        </button>
       )}
     </section>
   );

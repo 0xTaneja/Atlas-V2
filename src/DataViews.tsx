@@ -63,6 +63,7 @@ import {
 import { geoSpaceUrl, geoProposalUrl } from "../shared/spaces";
 import TraceDialog from "./TraceDialog";
 import { api } from "./api";
+import InfiniteScroll from "./InfiniteScroll";
 
 const date = (s: string | null) =>
   s
@@ -823,14 +824,13 @@ function SpaceDetail({
                 No matching {tab} in the saved source.
               </p>
             )}
-            {roster.length > limit && (
-              <button
-                className="secondary"
-                onClick={() => setLimit((n) => n + 40)}
-              >
-                Show more {tab}
-              </button>
-            )}
+            <InfiniteScroll
+              shown={limit}
+              total={roster.length}
+              step={40}
+              noun={tab}
+              onMore={setLimit}
+            />
           </>
         )}
         {tab === "activity" && (
@@ -841,14 +841,13 @@ function SpaceDetail({
               onOpen={onOpen}
               showPeople
             />
-            {local.length > limit && (
-              <button
-                className="secondary"
-                onClick={() => setLimit((n) => n + 40)}
-              >
-                Show more activity
-              </button>
-            )}
+            <InfiniteScroll
+              shown={limit}
+              total={local.length}
+              step={40}
+              noun="contributions"
+              onMore={setLimit}
+            />
           </>
         )}
         {tab === "proposals" && (
@@ -872,14 +871,13 @@ function SpaceDetail({
                 No proposals recorded for this space.
               </p>
             )}
-            {proposals.length > limit && (
-              <button
-                className="secondary"
-                onClick={() => setLimit((n) => n + 40)}
-              >
-                Show more proposals
-              </button>
-            )}
+            <InfiniteScroll
+              shown={limit}
+              total={proposals.length}
+              step={40}
+              noun="proposals"
+              onMore={setLimit}
+            />
           </>
         )}
       </section>
@@ -1098,8 +1096,7 @@ function ReviewDirectory({
         to open their trace and write an assessment.
       </p>
       <p className="data-note">
-        Showing {Math.min(limit, rows.length)} of {rows.length} matching
-        assessments.
+        {rows.length.toLocaleString()} matching assessments.
       </p>
       {rows.slice(0, limit).map((a) => {
         const c = curatorsById.get(a.curatorId);
@@ -1154,14 +1151,13 @@ function ReviewDirectory({
           Try another curator or review filter.
         </Empty>
       )}
-      {rows.length > limit && (
-        <button
-          className="load-more secondary"
-          onClick={() => setLimit((n) => n + 60)}
-        >
-          Show more assessments
-        </button>
-      )}
+      <InfiniteScroll
+        shown={limit}
+        total={rows.length}
+        step={60}
+        noun="assessments"
+        onMore={setLimit}
+      />
     </div>
   );
 }

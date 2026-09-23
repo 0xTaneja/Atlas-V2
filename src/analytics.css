@@ -368,21 +368,6 @@
   font-weight: 600;
   text-align: left;
 }
-.insight-more {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 13px;
-  padding: 16px;
-  width: 100%;
-  border-top: 1px solid var(--line);
-  color: var(--accent);
-  font-size: 12px;
-}
-.insight-more span {
-  color: var(--muted);
-  font-weight: 400;
-}
 .insight-empty {
   display: grid;
   place-items: center;
@@ -716,10 +701,6 @@
 .insight-person:hover > svg {
   color: var(--ink);
   transform: translate(2px, -2px);
-}
-.insight-people .insight-more {
-  width: auto;
-  margin: 8px 12px 0;
 }
 @media (max-width: 640px) {
   .insight-drilldown > .dialog-heading {

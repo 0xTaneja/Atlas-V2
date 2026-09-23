@@ -469,11 +469,6 @@
 .product-workspace .story-event-title {
   font-size: 14px;
 }
-.product-workspace .story-more {
-  color: var(--accent);
-  background: #f5eef0;
-  border-color: #e5d2d9;
-}
 .product-workspace .source-kind,
 .product-workspace .story-event-icon {
   color: var(--forest);

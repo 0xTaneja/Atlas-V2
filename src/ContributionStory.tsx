@@ -16,6 +16,7 @@ import {
   type ActivityPeriod,
 } from "../shared/contribution-story";
 import { ago, eventIcon } from "./DataViews";
+import InfiniteScroll from "./InfiniteScroll";
 import { snapshotTime } from "../shared/analytics";
 
 export function ActivityRibbon({
@@ -314,17 +315,14 @@ export default function ContributionStory({
                 )}
               </div>
             )}
+            <InfiniteScroll
+              shown={limit}
+              total={visible.length}
+              step={10}
+              noun="contributions"
+              onMore={setLimit}
+            />
           </div>
-          {visible.length > limit && (
-            <button
-              className="story-more"
-              onClick={() => setLimit((n) => n + 5)}
-            >
-              Show more contributions{" "}
-              <span>{visible.length - limit} remaining</span>
-              <ArrowRight size={14} />
-            </button>
-          )}
         </section>
         <div className="story-context">
           <section className="story-spaces">
