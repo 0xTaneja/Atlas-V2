@@ -10,6 +10,7 @@ Atlas is a curator workspace for exploring the people, contributions and relatio
 - **Milestones:** source-backed contribution progress on individual profiles.
 - **Governance and space health:** proposal states, tallies, execution timing, live proposed-data comparisons, full space windows with separate Members and Editors tabs, contribution concentration and participation comparisons.
 - **Editor reviews:** private classifications, linked stars/tiers, S1 Curator and Debater roles, optional source citations, ownership, priority and due dates. Revision checks and audit history protect saved work.
+- **Landing page:** the bare URL introduces Atlas with figures read from the current source snapshot; every workspace link (`#activity`, `#curators`, `#curator/…`) still opens the workspace directly.
 - **Google/email access:** Privy authentication with server-verified identities and explicit editor invitations. Public browsing requires no login.
 
 Automatic Active / Inactive labels describe a 90-day observation rule, with Unknown for insufficient or stale data. They do not overwrite team assessments or establish a Sybil classification. Atlas writes its own reviews; it does not remove curators or submit governance changes to Geo. Email outreach is on hold.
@@ -51,7 +52,7 @@ npm run dev:email
 
 The email launcher asks for the Privy app ID, a hidden app secret and approved editor emails. Values stay in the process environment. `npm run dev` starts public browsing without configuring authentication.
 
-Open **http://localhost:5174**. The API listens on port **4310**; native Neo4j uses Bolt **7688** and HTTP **7475**, bound to loopback. Docker is optional and is not required by the native development flow.
+Open **http://localhost:5174** for the landing page, or **http://localhost:5174/#activity** for the workspace. The API listens on port **4310**; native Neo4j uses Bolt **7688** and HTTP **7475**, bound to loopback. Docker is optional and is not required by the native development flow.
 
 After provisioning the source state, run `npm run worker` to enable bounded synchronization and periodic avatar refresh. Without a source snapshot, the API explicitly reports an uninitialized workspace rather than showing invented records.
 

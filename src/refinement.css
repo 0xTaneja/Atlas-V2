@@ -1,5 +1,7 @@
-/* Cream surfaces, forest structure, raspberry interaction. */
-.atlas-trace.product-workspace {
+/* Cream surfaces, forest structure, raspberry interaction. The landing page
+ * (src/landing/) shares the same palette. */
+.atlas-trace.product-workspace,
+.landing {
   --canvas: #f3f1eb;
   --surface: #fdfcf9;
   --field: #ffffff;
@@ -1562,7 +1564,8 @@
  * (graphics). Ink on tint and ink on the card surface pass WCAG AA (4.5:1); bars pass
  * 3:1 on the surface. Meaning is always paired with an icon and a label. Raspberry stays
  * reserved for actions and selection. */
-.atlas-trace.product-workspace {
+.atlas-trace.product-workspace,
+.landing {
   --state-increased-ink: #1f6b4a;
   --state-increased-tint: #e3f0e8;
   --state-increased-bar: #3d9a6b;
@@ -1582,28 +1585,33 @@
   --state-steady-tint: #e8ecee;
   --state-steady-bar: #75858c;
 }
-.atlas-trace.product-workspace [data-state="increased"] {
+.atlas-trace.product-workspace [data-state="increased"],
+.landing [data-state="increased"] {
   --s-ink: var(--state-increased-ink);
   --s-tint: var(--state-increased-tint);
   --s-bar: var(--state-increased-bar);
 }
-.atlas-trace.product-workspace [data-state="decreased"] {
+.atlas-trace.product-workspace [data-state="decreased"],
+.landing [data-state="decreased"] {
   --s-ink: var(--state-decreased-ink);
   --s-tint: var(--state-decreased-tint);
   --s-bar: var(--state-decreased-bar);
 }
-.atlas-trace.product-workspace [data-state="first-observed"] {
+.atlas-trace.product-workspace [data-state="first-observed"],
+.landing [data-state="first-observed"] {
   --s-ink: var(--state-first-observed-ink);
   --s-tint: var(--state-first-observed-tint);
   --s-bar: var(--state-first-observed-bar);
 }
-.atlas-trace.product-workspace [data-state="returned"] {
+.atlas-trace.product-workspace [data-state="returned"],
+.landing [data-state="returned"] {
   --s-ink: var(--state-returned-ink);
   --s-tint: var(--state-returned-tint);
   --s-bar: var(--state-returned-bar);
 }
 .atlas-trace.product-workspace [data-state="quieter"],
-.atlas-trace.product-workspace [data-state="steady"] {
+.atlas-trace.product-workspace [data-state="steady"],
+.landing [data-state="quieter"] {
   --s-ink: var(--state-quieter-ink);
   --s-tint: var(--state-quieter-tint);
   --s-bar: var(--state-quieter-bar);

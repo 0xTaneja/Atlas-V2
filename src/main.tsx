@@ -1,6 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import App from "./App";
+import Root from "./Root";
 import "./trace.css";
 import "./network.css";
 import "./workspace.css";
@@ -14,6 +14,6 @@ import "./spaces.css";
 import "./people.css";
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    <Root />
   </React.StrictMode>,
 );

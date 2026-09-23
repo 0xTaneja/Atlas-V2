@@ -29,7 +29,8 @@ try {
   const config = await (await page.request.get(`${base}/api/auth/config`)).json();
   expect(config.enabled).toBe(true);
   expect(config.provider).toBe("privy");
-  await page.goto(base);
+  // The bare URL is the landing page; the workspace holds the account button.
+  await page.goto(`${base}/#activity`);
   await expect(page.locator(".account-button")).toBeVisible({ timeout: 60000 });
   await page.locator(".account-button").click();
   await page.getByRole("button", { name: "Editor", exact: true }).click();
