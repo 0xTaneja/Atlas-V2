@@ -2234,33 +2234,6 @@ a:focus-visible {
   font-size: var(--type-caption);
   color: var(--text);
 }
-.people-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: var(--type-caption);
-  color: var(--text);
-  margin-top: 24px;
-  padding-bottom: 10px;
-}
-.people-pagination > div {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.people-pagination button {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 27px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  color: var(--text);
-  background: var(--canvas);
-}
-.people-pagination button:disabled {
-  opacity: 0.35;
-}
 .people-empty {
   text-align: center;
   padding: 80px 20px;

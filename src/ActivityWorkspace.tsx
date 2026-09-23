@@ -54,6 +54,7 @@ import { DirectoryPulse } from "./ContributionStory";
 import TraceDialog from "./TraceDialog";
 import EngagementStats from "./EngagementStats";
 import AnimatedNumber from "./AnimatedNumber";
+import InfiniteScroll from "./InfiniteScroll";
 import { stateIcon } from "./changeStates";
 import { enter, spring, stagger } from "./motion";
 
@@ -724,10 +725,12 @@ function ActivityWorkspaceBody({
               onSource={onSource}
               onCurator={onCurator}
             />
-            <More
+            <InfiniteScroll
+              shown={limit}
               total={filteredEvents.length}
-              limit={limit}
-              onMore={() => setLimit((n) => n + 30)}
+              step={30}
+              noun="contributions"
+              onMore={setLimit}
             />
           </section>
         </>
@@ -776,11 +779,13 @@ function ActivityWorkspaceBody({
           </div>
           <div className="change-grid">
             <AnimatePresence mode="popLayout">
+              {/* Each batch staggers from its own start, so cards loaded
+                  by scrolling appear at once instead of after the cap. */}
               {changes.slice(0, limit).map((row, i) => (
                 <ChangeCard
                   key={row.curator.id}
                   row={row}
-                  index={i}
+                  index={i % 30}
                   days={data.comparisonDays}
                   asOf={data.asOf}
                   onCurator={onCurator}
@@ -795,10 +800,12 @@ function ActivityWorkspaceBody({
           {!changes.length && (
             <SmallEmpty text="No matching changes. Try another period, space or contribution type." />
           )}
-          <More
+          <InfiniteScroll
+            shown={limit}
             total={changes.length}
-            limit={limit}
-            onMore={() => setLimit((n) => n + 30)}
+            step={30}
+            noun="changes"
+            onMore={setLimit}
           />
         </>
       )}
@@ -838,10 +845,12 @@ function ActivityWorkspaceBody({
             {!milestones.length && (
               <SmallEmpty text="No observed milestones in the selected window." />
             )}
-            <More
+            <InfiniteScroll
+              shown={limit}
               total={milestones.length}
-              limit={limit}
-              onMore={() => setLimit((n) => n + 30)}
+              step={30}
+              noun="milestones"
+              onMore={setLimit}
             />
           </section>
         </>
@@ -970,7 +979,8 @@ function ActivityWorkspaceBody({
             ).length && (
               <SmallEmpty text="No proposals match this population, period, space and state." />
             )}
-            <More
+            <InfiniteScroll
+              shown={limit}
               total={
                 governance.proposals.filter(
                   (p) =>
@@ -978,8 +988,9 @@ function ActivityWorkspaceBody({
                     proposalStatus(p, data.asOf) === proposalFilter,
                 ).length
               }
-              limit={limit}
-              onMore={() => setLimit((n) => n + 30)}
+              step={30}
+              noun="proposals"
+              onMore={setLimit}
             />
             <p className="insight-footnote">
               Voting ended does not mean rejected. Unexecutable is the source
@@ -1194,22 +1205,6 @@ function SmallEmpty({ text }: { text: string }) {
       <p>{text}</p>
     </div>
   );
-}
-function More({
-  total,
-  limit,
-  onMore,
-}: {
-  total: number;
-  limit: number;
-  onMore: () => void;
-}) {
-  return total > limit ? (
-    <button className="insight-more" onClick={onMore}>
-      Show more <span>{count(total - limit)} remaining</span>
-      <ArrowRight size={14} />
-    </button>
-  ) : null;
 }
 function SearchField({
   value,
@@ -1496,10 +1491,12 @@ function PeopleDrill({
       {!rows.length && (
         <SmallEmpty text="No recorded returns in this eligible population." />
       )}
-      <More
+      <InfiniteScroll
+        shown={limit}
         total={rows.length}
-        limit={limit}
-        onMore={() => setLimit((n) => n + 50)}
+        step={50}
+        noun="people"
+        onMore={setLimit}
       />
     </div>
   );

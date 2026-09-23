@@ -12,6 +12,7 @@ import "./engagement.css";
 import "./editorial.css";
 import "./spaces.css";
 import "./people.css";
+import "./infinite-scroll.css";
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <Root />

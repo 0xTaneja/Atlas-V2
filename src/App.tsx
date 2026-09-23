@@ -51,6 +51,7 @@ import CuratorContext, {
 } from "./CuratorContext";
 import { matchesCurator } from "../shared/curator-context";
 import TraceDialog from "./TraceDialog";
+import InfiniteScroll from "./InfiniteScroll";
 import { takePreloadedSnapshot } from "./snapshotPreload";
 import Login from "./auth/Login";
 import { clearLoginIntent, pendingLoginMode } from "./auth/intent";
@@ -805,14 +806,13 @@ export default function App() {
                 .
               </p>
             )}
-            {queue.length > queueLimit && (
-              <button
-                className="load-more"
-                onClick={() => setQueueLimit((n) => n + 60)}
-              >
-                Show more · {queue.length - queueLimit} remaining
-              </button>
-            )}
+            <InfiniteScroll
+              shown={queueLimit}
+              total={queue.length}
+              step={60}
+              noun={editor ? "reviews" : "curators"}
+              onMore={setQueueLimit}
+            />
           </div>
           <nav className="queue-nav" aria-label="Main navigation">
             {(
@@ -1776,14 +1776,13 @@ function EvidenceList({
           space.
         </Empty>
       )}
-      {events.length > limit && (
-        <button
-          className="secondary load-more"
-          onClick={() => setLimit((n) => n + 100)}
-        >
-          Show more source records
-        </button>
-      )}
+      <InfiniteScroll
+        shown={limit}
+        total={events.length}
+        step={100}
+        noun="source records"
+        onMore={setLimit}
+      />
     </div>
   );
 }

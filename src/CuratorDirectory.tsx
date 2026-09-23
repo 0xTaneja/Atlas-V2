@@ -6,8 +6,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   Check,
-  ChevronLeft,
-  ChevronRight,
   Columns2,
   LayoutGrid,
   List,
@@ -39,6 +37,7 @@ import {
   TopicTag,
 } from "./CuratorContext";
 import TraceDialog from "./TraceDialog";
+import InfiniteScroll from "./InfiniteScroll";
 import { ActivityRibbon } from "./ContributionStory";
 import {
   activityStatus,
@@ -48,6 +47,9 @@ import {
 } from "../shared/analytics";
 import { indexActivity } from "../shared/trace";
 import { inPeriod, type ActivityPeriod } from "../shared/contribution-story";
+
+/** People cards load in batches as the reader scrolls. */
+const BATCH = 24;
 
 export default function CuratorDirectory({
   snapshot,
@@ -90,7 +92,7 @@ export default function CuratorDirectory({
   );
   const [showFilters, setShowFilters] = useState(true),
     [layout, setLayout] = useState("cards"),
-    [page, setPage] = useState(0),
+    [limit, setLimit] = useState(BATCH),
     [sort, setSort] = useState("recent");
   const [compare, setCompare] = useState<string[]>([]),
     [comparing, setComparing] = useState(false);
@@ -172,13 +174,11 @@ export default function CuratorDirectory({
       allActivity,
     ],
   );
-  useEffect(() => setPage(0), [filters, sort, period]);
+  useEffect(() => setLimit(BATCH), [filters, sort, period]);
   useEffect(() => {
     if (!editor)
       setFilters((f) => ({ ...f, status: "", tier: "", team: "", rating: "" }));
   }, [editor]);
-  const pageCount = Math.max(1, Math.ceil(rows.length / 12)),
-    currentPage = Math.min(page, pageCount - 1);
   const picks = compare
     .map((id) => snapshot.curators.find((c) => c.id === id))
     .filter(Boolean) as Curator[];
@@ -412,7 +412,7 @@ export default function CuratorDirectory({
                 setActivityTag(e.target.value);
                 setFilters((f) => ({ ...f, activity: "all" }));
                 setPeriod(null);
-                setPage(0);
+                setLimit(BATCH);
               }}
             >
               <option value="">Every activity tag</option>
@@ -534,7 +534,7 @@ export default function CuratorDirectory({
         </label>
       </div>
       <div className={`people-grid is-${layout}`}>
-        {rows.slice(currentPage * 12, (currentPage + 1) * 12).map((c) => {
+        {rows.slice(0, limit).map((c) => {
           const context = index.get(c.id)!,
             a = byAnnotation.get(c.id),
             spaces = [...context.spaces]
@@ -651,32 +651,13 @@ export default function CuratorDirectory({
           </button>
         </div>
       )}
-      <div className="people-pagination">
-        <span>
-          {rows.length ? currentPage * 12 + 1 : 0}–
-          {Math.min((currentPage + 1) * 12, rows.length)} of{" "}
-          {rows.length.toLocaleString()} records
-        </span>
-        <div>
-          <button
-            aria-label="Previous curator page"
-            disabled={!currentPage}
-            onClick={() => setPage(currentPage - 1)}
-          >
-            <ChevronLeft size={15} />
-          </button>
-          <span>
-            {currentPage + 1} / {pageCount}
-          </span>
-          <button
-            aria-label="Next curator page"
-            disabled={currentPage + 1 >= pageCount}
-            onClick={() => setPage(currentPage + 1)}
-          >
-            <ChevronRight size={15} />
-          </button>
-        </div>
-      </div>
+      <InfiniteScroll
+        shown={limit}
+        total={rows.length}
+        step={BATCH}
+        noun="records"
+        onMore={setLimit}
+      />
       {!!picks.length && (
         <div className="people-compare-tray">
           <span className="compare-picks">

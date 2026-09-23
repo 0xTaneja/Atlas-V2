@@ -765,21 +765,6 @@
 .story-events {
   animation: story-arrive 0.28s ease-out both;
 }
-.story-more {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 15px 0;
-  border-top: 1px solid #dce4d9;
-  color: #316047;
-  font-size: 11px;
-}
-.story-more > span {
-  margin-left: auto;
-  color: #53674f;
-  font-size: 10px;
-}
 .story-spaces,
 .story-peers {
   background: #e9eee5;
