@@ -51,6 +51,7 @@ import CuratorContext, {
 } from "./CuratorContext";
 import { matchesCurator } from "../shared/curator-context";
 import TraceDialog from "./TraceDialog";
+import { takePreloadedSnapshot } from "./snapshotPreload";
 import Login from "./auth/Login";
 import { clearLoginIntent, pendingLoginMode } from "./auth/intent";
 import { Assessment, CompletedReview } from "./TraceReview";
@@ -162,7 +163,7 @@ export default function App() {
   }, []);
   const refresh = useCallback(async () => {
     try {
-      setSnapshot(await api<Snapshot>("/world"));
+      setSnapshot(await (takePreloadedSnapshot() ?? api<Snapshot>("/world")));
       setError("");
     } catch (e) {
       setError((e as Error).message);

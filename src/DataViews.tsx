@@ -62,6 +62,7 @@ import {
 } from "../shared/model";
 import { geoSpaceUrl, geoProposalUrl } from "../shared/spaces";
 import TraceDialog from "./TraceDialog";
+import { api } from "./api";
 
 const date = (s: string | null) =>
   s
@@ -79,17 +80,6 @@ function ago(s: string | null) {
     : n < 86400000
       ? `${Math.floor(n / 3600000)}h ago`
       : `${Math.floor(n / 86400000)}d ago`;
-}
-async function api<T>(path: string, options?: RequestInit): Promise<T> {
-  const r = await fetch(`/api${path}`, {
-    credentials: "same-origin",
-    ...options,
-    headers: { "Content-Type": "application/json", ...options?.headers },
-  });
-  const body = await r.json();
-  if (!r.ok)
-    throw new Error(body.error || "This request could not be completed.");
-  return body;
 }
 function initials(s: string) {
   return s

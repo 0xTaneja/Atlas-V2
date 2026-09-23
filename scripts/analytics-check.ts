@@ -380,7 +380,7 @@ try {
   await setup(page);
   await page.goto(`${base}/#curators`);
   await expect(page.getByLabel("Sort curators")).toBeVisible();
-  await page.goto(base);
+  await page.goto(`${base}/#activity`);
   await expect(page.locator(".intelligence-workspace")).toBeVisible();
   await expect(page.getByLabel("Activity time window")).toHaveValue("90");
   await expect(page.locator(".community-pulse")).toBeVisible();
@@ -725,7 +725,7 @@ try {
       reducedMotion: "reduce",
     });
     await setup(mobile);
-    await mobile.goto(base);
+    await mobile.goto(`${base}/#activity`);
     await expect(mobile.locator(".intelligence-workspace")).toBeVisible();
     await capture(mobile, `activity-mobile-${width}`);
     for (const label of ["What changed?", "Governance", "Space health"]) {
@@ -791,7 +791,7 @@ try {
       viewport: { width: 1600, height: 1000 },
     });
     await setup(realPage, real);
-    await realPage.goto(base);
+    await realPage.goto(`${base}/#activity`);
     await expect(realPage.locator(".intelligence-workspace")).toBeVisible();
     await capture(realPage, "activity-local-snapshot");
     await expect(
