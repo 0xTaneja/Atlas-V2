@@ -170,35 +170,114 @@
 .people-grid:not(.is-list) .person-card .activity-summary .is-active > i {
   background: var(--pc-sage);
 }
+.people-grid:not(.is-list) .person-card .activity-summary .is-stale {
+  color: var(--pc-subtle);
+  border-color: var(--pc-border);
+  background: var(--pc-chip);
+}
+.people-grid:not(.is-list) .person-card .activity-summary .is-stale > i {
+  background: var(--pc-muted);
+}
 .people-grid:not(.is-list) .person-card .activity-summary .activity-tag {
   border-color: color-mix(in srgb, var(--pc-border) 60%, transparent);
   background: var(--pc-chip);
   border-radius: 6px;
 }
 
-/* Follower matrix */
-.people-grid:not(.is-list) .person-card > .follower-counts {
+/* Headline (role · organisation) and profile facts from Geo */
+.people-grid:not(.is-list) .person-card .person-headline {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--pc-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.profile-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--pc-subtle, var(--text));
+}
+.profile-facts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.profile-facts li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 260px;
+}
+.profile-facts svg {
+  flex: 0 0 auto;
+  color: var(--pc-muted, var(--muted));
+}
+
+/* Public links: only the platforms the person actually lists */
+.people-grid:not(.is-list) .person-card > .person-links {
   margin: 0;
-  padding: 14px 0 16px;
+  padding: 12px 0 14px;
   border-top: 1px solid color-mix(in srgb, var(--pc-border) 60%, transparent);
 }
-.people-grid:not(.is-list) .person-card .follower-counts small {
+.person-links .curator-socials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.person-links .curator-socials a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--pc-border) 70%, transparent);
+  border-radius: 6px;
+  background: var(--pc-chip);
   font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--pc-subtle);
-}
-.people-grid:not(.is-list) .person-card .follower-counts b {
-  font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--pc-ink);
+  transition:
+    border-color 0.15s,
+    color 0.15s;
 }
-.people-grid:not(.is-list) .person-card .follower-provenance {
-  margin-top: 6px;
+.person-links .curator-socials a:hover {
+  border-color: var(--pc-border-hover);
+  color: var(--pc-rose);
+}
+.person-links .curator-socials a small {
   font-size: 10px;
-  letter-spacing: 0;
-  text-transform: none;
   color: var(--pc-muted);
+  font-variant-numeric: tabular-nums;
+}
+.person-links .socials-empty {
+  font-size: 11px;
+  color: var(--pc-muted);
+}
+.people-grid:not(.is-list) .person-card .person-counts {
+  margin-left: 14px;
+  font-size: 11px;
+  color: var(--pc-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.people-grid:not(.is-list) .person-card .person-footer .person-geo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--pc-muted);
+  transition: color 0.15s;
+}
+.people-grid:not(.is-list) .person-card .person-footer .person-geo-link:hover {
+  color: var(--pc-ink);
 }
 
 /* Actions, recency and the sparkline */

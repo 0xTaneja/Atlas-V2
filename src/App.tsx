@@ -1,4 +1,3 @@
-import ActivityTags from "./ActivityTags";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -9,17 +8,18 @@ import {
   Compass,
   FileText,
   Globe2,
+  HeartPulse,
   Info,
   Layers3,
   List,
   Loader2,
   LockKeyhole,
-  Milestone,
   PanelLeft,
   Pin,
   Plus,
   Search,
   ShieldCheck,
+  UserPlus,
   Users,
   X,
 } from "lucide-react";
@@ -38,17 +38,16 @@ import {
   ReviewDirectory,
 } from "./DataViews";
 import ActivityWorkspace, {
-  CuratorMilestones,
+  CuratorAchievements,
+  SpaceHealth,
   type AnalyticsView,
 } from "./ActivityWorkspace";
 import { snapshotTime, validEvents } from "../shared/analytics";
 import CuratorDirectory from "./CuratorDirectory";
 import ContributionStory from "./ContributionStory";
-import CuratorContext, {
-  ReviewBadges,
-  SocialLinks,
-  TopicTag,
-} from "./CuratorContext";
+import ProfilePage, { type ProfileTab } from "./ProfilePage";
+import GlobeMap from "./GlobeMap";
+import { recordVisit } from "./visits";
 import { matchesCurator } from "../shared/curator-context";
 import TraceDialog from "./TraceDialog";
 import InfiniteScroll from "./InfiniteScroll";
@@ -69,7 +68,7 @@ import {
 } from "../shared/trace";
 import {
   blankAnnotation,
-  tierForRating,
+  normalizeStatus,
   STATUS,
   type Activity,
   type Annotation,
@@ -81,21 +80,47 @@ import {
 import { geoSpaceUrl, geoProposalUrl } from "../shared/spaces";
 
 type View =
-  "trace" | "curators" | "spaces" | "proposals" | "reports" | AnalyticsView;
-type Detail = { type: "profile" | "space" | "proposal"; id: string } | null;
+  | "trace"
+  | "season-1"
+  | "season-2"
+  | "map"
+  | "spaces"
+  | "proposals"
+  | "reports"
+  | AnalyticsView;
+type Detail = { type: "space" | "proposal"; id: string } | null;
 const caseCode = (c: Curator) => `AT–${c.id.slice(-8).toUpperCase()}`;
 const viewTitle: Record<View, string> = {
   trace: "Curator reviews",
-  curators: "People",
+  "season-1": "Season 1 curators",
+  "season-2": "Season 2 curators",
+  map: "Map",
   changes: "What changed?",
   governance: "Governance",
-  health: "Space health",
-  milestones: "Curator milestones",
   spaces: "Spaces",
   proposals: "Proposals",
   activity: "Activity",
   reports: "Team assessments",
 };
+const viewDescription: Partial<Record<View, string>> = {
+  "season-1":
+    "People who joined Geo before 15 August 2026, plus space editors and the Geo team.",
+  "season-2":
+    "People who joined Geo from 15 August 2026, plus space editors and the Geo team.",
+  map: "Curators placed by the location on their Geo profile.",
+  spaces: "Canonical spaces and dataset commons, and the people sustaining them.",
+  reports: "Classify, rate and flag people in one line each; open a profile for notes and sources.",
+};
+/** Older links still open #curators, #health and #milestones: the first season
+ * page, the Spaces page on its health tab, and the Activity overview. */
+const ROUTE_ALIASES: Record<string, View> = {
+  curators: "season-1",
+  health: "spaces",
+  milestones: "activity",
+};
+const routeView = (route: string): View | null =>
+  ROUTE_ALIASES[route] ??
+  (Object.hasOwn(viewTitle, route) ? (route as View) : null);
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
@@ -116,10 +141,9 @@ export default function App() {
   const [view, setView] = useState<View>(() => {
       const route = window.location.hash.slice(1);
       if (route.startsWith("curator/")) return "trace";
-      return Object.hasOwn(viewTitle, route) &&
-        route !== "reports" &&
-        route !== "trace"
-        ? (route as View)
+      const mapped = routeView(route);
+      return mapped && mapped !== "reports" && mapped !== "trace"
+        ? mapped
         : "activity";
     }),
     [queueOpen, setQueueOpen] = useState(() => window.innerWidth > 900),
@@ -128,8 +152,9 @@ export default function App() {
     [queueLimit, setQueueLimit] = useState(60);
   const [days, setDays] = useState(90),
     [scope, setScope] = useState("all"),
-    [mode, setMode] = useState<"overview" | "milestones" | "activity">(
-      "overview",
+    [mode, setMode] = useState<ProfileTab>("overview"),
+    [spacesTab, setSpacesTab] = useState<"directory" | "health">(() =>
+      window.location.hash === "#health" ? "health" : "directory",
     );
   const [source, setSource] = useState<{
       event: Activity;
@@ -220,6 +245,10 @@ export default function App() {
     const timer = setTimeout(() => setToast(""), 4500);
     return () => clearTimeout(timer);
   }, [toast]);
+  // Page-view counts for the editors' visit statistics: the page name only.
+  useEffect(() => {
+    if (snapshot) recordVisit(view === "trace" ? "curator" : view);
+  }, [view, selected, !!snapshot]);
   const byId = useMemo(
     () => new Map(snapshot?.curators.map((c) => [c.id, c]) ?? []),
     [snapshot],
@@ -399,25 +428,15 @@ export default function App() {
         window.location.hash === "#retention"
           ? "activity"
           : window.location.hash.slice(1);
-      if (
-        !directory ||
-        [
-          "curators",
-          "spaces",
-          "proposals",
-          "activity",
-          "reports",
-          "changes",
-          "governance",
-          "health",
-          "milestones",
-        ].includes(directory)
-      ) {
+      const mapped = directory ? routeView(directory) : "activity";
+      if (mapped && mapped !== "trace") {
         setView(
-          directory === "reports" && sessionRef.current.role !== "editor"
-            ? "curators"
-            : ((directory || "activity") as View),
+          mapped === "reports" && sessionRef.current.role !== "editor"
+            ? "season-1"
+            : mapped,
         );
+        if (mapped === "spaces")
+          setSpacesTab(directory === "health" ? "health" : "directory");
         setSource(null);
         setDetail(null);
         return;
@@ -563,6 +582,36 @@ export default function App() {
         : "Assessment saved for follow-up.",
     );
   };
+  /** A quick assessment saved: keep the row, and rebase any unsaved notes
+   * draft onto the new revision so nothing typed is lost. */
+  const quickSaved = (a: Annotation) => {
+    if (sessionRef.current.role !== "editor") return;
+    setAnnotations((rows) => [
+      ...rows.filter((r) => r.curatorId !== a.curatorId),
+      a,
+    ]);
+    setDrafts((d) => {
+      const draft = d[a.curatorId];
+      if (!draft) return d;
+      return {
+        ...d,
+        [a.curatorId]: {
+          ...draft,
+          revision: a.revision,
+          status: a.status,
+          tier: a.tier,
+          rating: a.rating,
+          internalRole: a.internalRole,
+          updatedAt: a.updatedAt,
+          updatedBy: a.updatedBy,
+        },
+      };
+    });
+  };
+  const quickConflict = (message: string) => {
+    setToast(message);
+    void refreshReviews();
+  };
   const nextReview = () => {
     setCompletion(null);
     const next = ordered.find(
@@ -581,10 +630,11 @@ export default function App() {
     } else if (id !== "unattributed") openDetail("space", id);
   };
   const navigate = (v: View) => {
-    if (v === "curators") {
+    if (v === "season-1" || v === "season-2") {
       setDirectorySkill("");
       setDirectorySpace("");
     }
+    if (v === "spaces" && view !== "spaces") setSpacesTab("directory");
     setView(v);
     if (v !== "trace" && window.location.hash !== `#${v}`)
       window.history.pushState(null, "", `#${v}`);
@@ -641,6 +691,36 @@ export default function App() {
       </div>
     );
   const review = draft?.review ?? emptyReview();
+  const windowControls = (
+    <>
+      <button className="coverage-button" onClick={() => setCoverage(true)}>
+        <i />
+        {snapshot.coverage.some((c) => c.state !== "complete")
+          ? "Partial history"
+          : "Source coverage"}
+        <Info size={13} />
+      </button>
+      <select
+        className="date-window"
+        aria-label="Activity time window"
+        value={days}
+        onChange={(e) => setDays(Number(e.target.value))}
+      >
+        {[
+          [7, "Last 7 days"],
+          [30, "Last 30 days"],
+          [90, "Last 90 days"],
+          [180, "Last 6 months"],
+          [365, "Last year"],
+          [0, "All available history"],
+        ].map(([v, label]) => (
+          <option value={v} key={v}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </>
+  );
   return (
     <div
       className={`atlas-trace product-workspace ${view === "trace" ? "profile-shell" : "directory-shell"} ${editor ? "is-editor" : "is-visitor"} ${queueOpen ? "queue-open" : "queue-collapsed"}`}
@@ -786,7 +866,7 @@ export default function App() {
                     </small>
                     <em>
                       {editor && a
-                        ? STATUS[a.status].label
+                        ? STATUS[normalizeStatus(a.status)].label
                         : `${c.skills.length} skills`}
                       {drafts[c.id]
                         ? " · UNSAVED"
@@ -818,7 +898,9 @@ export default function App() {
             {(
               [
                 ["activity", List, "Activity"],
-                ["curators", Users, "People"],
+                ["season-1", Users, "Season 1 curators"],
+                ["season-2", UserPlus, "Season 2 curators"],
+                ["map", Globe2, "Map"],
                 ["changes", Compass, "What changed?"],
                 ["governance", FileText, "Governance"],
                 ["spaces", Layers3, "Spaces"],
@@ -849,7 +931,7 @@ export default function App() {
                     key={space.id}
                     className={directorySpace === space.id ? "active" : ""}
                     onClick={() => {
-                      navigate("curators");
+                      navigate(view === "season-2" ? "season-2" : "season-1");
                       setDirectorySpace(space.id);
                       setDirectoryRequest((n) => n + 1);
                     }}
@@ -905,7 +987,7 @@ export default function App() {
                         if (next) openCurator(next);
                         else {
                           setSelected("");
-                          setView("curators");
+                          setView("season-1");
                         }
                       }
                     }}
@@ -928,263 +1010,174 @@ export default function App() {
               <button onClick={refresh}>Retry</button>
             </div>
           )}
-          <section
-            className={`case-heading ${view === "trace" ? "is-profile" : ""}`}
-          >
-            <div className="profile-heading-main">
-              {view === "trace" && curator && (
-                <button
-                  className="profile-avatar-open"
-                  aria-label="Open full curator profile"
-                  title="Open full curator profile"
-                  onClick={() => setDetail({ type: "profile", id: curator.id })}
-                >
-                  <Avatar curator={curator} large />
-                </button>
-              )}
-              <div>
-                <div className="case-kicker">
-                  {view === "trace" && curator ? (
-                    <>
-                      <button onClick={() => navigate("curators")}>
-                        People
-                      </button>
-                      <span>/</span>
-                      <span>
-                        {editor
-                          ? reviewReason(currentAnnotation)
-                          : "Profile & contributions"}
-                      </span>
-                      {editor && (
-                        <span className="case-state">
-                          {currentAnnotation?.review?.state === "completed"
-                            ? "Completed"
-                            : currentAnnotation?.review?.state === "follow-up"
-                              ? "Follow-up"
-                              : "Open review"}
-                        </span>
-                      )}
-                    </>
-                  ) : (
+          {view !== "trace" && (
+            <section className="case-heading">
+              <div className="profile-heading-main">
+                <div>
+                  <div className="case-kicker">
                     <span>Atlas / {viewTitle[view]}</span>
-                  )}
+                  </div>
+                  <h2>{viewTitle[view]}</h2>
+                  <p>
+                    {viewDescription[view] ??
+                      "Explore the people and contributions shaping Geo."}
+                  </p>
                 </div>
-                <h2>
-                  {view === "trace"
-                    ? (curator?.name ?? "Curator trace")
-                    : viewTitle[view]}
-                </h2>
-                <p>
-                  {view === "trace"
-                    ? (curator?.profileContext?.topic ??
-                      "Explore contributions, memberships, and shared interests.")
-                    : view === "reports"
-                      ? "Preserved classifications, evidence, and review history."
-                      : "Explore the people and contributions shaping Geo."}
-                </p>
-                {view === "trace" && curator && (
-                  <ActivityTags
-                    curator={curator}
-                    events={curator.accountIds.flatMap(
-                      (id) => activityIndex.get(id) ?? [],
-                    )}
-                    snapshot={snapshot}
-                  />
-                )}
-                {view === "trace" &&
-                  curator?.directory &&
-                  curator.directory !== "listed" && (
-                    <p>
-                      {curator.directory === "archived"
-                        ? "Archived record"
-                        : "Outside the main directory"}{" "}
-                      · Preserved for review.
-                      {curator.duplicateOf && (
-                        <button
-                          className="text-button"
-                          onClick={() => openCurator(curator.duplicateOf!)}
-                        >
-                          {" "}
-                          Open linked profile
-                        </button>
-                      )}
-                    </p>
-                  )}
               </div>
-            </div>
-            <div className="case-heading-right">
-              {view === "trace" && curator && (
-                <button
-                  className="secondary mobile-profile-open"
-                  onClick={() => setDetail({ type: "profile", id: curator.id })}
-                >
-                  Profile <ArrowUpRight size={14} />
-                </button>
-              )}
-              <button
-                className="coverage-button"
-                onClick={() => setCoverage(true)}
-              >
-                <i />
-                {snapshot.coverage.some((c) => c.state !== "complete")
-                  ? "Partial history"
-                  : "Source coverage"}
-                <Info size={13} />
-              </button>
-              <select
-                className="date-window"
-                aria-label="Activity time window"
-                value={days}
-                onChange={(e) => setDays(Number(e.target.value))}
-              >
-                {[
-                  [7, "Last 7 days"],
-                  [30, "Last 30 days"],
-                  [90, "Last 90 days"],
-                  [180, "Last 6 months"],
-                  [365, "Last year"],
-                  [0, "All available history"],
-                ].map(([v, label]) => (
-                  <option value={v} key={v}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </section>
+              <div className="case-heading-right">{windowControls}</div>
+            </section>
+          )}
           {view === "trace" && curator && draft ? (
             <>
               <section
-                className={`workbench curator-workbench ${mode}-workbench ${source ? "reader-open" : ""}`}
+                className={`workbench curator-workbench profile-workbench ${mode}-workbench ${source ? "reader-open" : ""}`}
                 aria-label="Curator evidence workspace"
               >
-                <CuratorContext
-                  compact
-                  key={curator.id}
-                  curator={curator}
-                  snapshot={snapshot}
-                  events={localEvents}
-                  editor={editor}
-                  annotation={editor && reviewsReady ? draft : undefined}
-                  canEdit={canEdit}
-                  onRate={(rating) =>
-                    updateDraft({
-                      ...draft,
-                      rating,
-                      tier: tierForRating(rating),
-                    })
-                  }
-                  onAssess={() => setAssessment(true)}
-                  onSkill={(skill) => {
-                    setDirectorySkill(skill);
-                    setView("curators");
-                    if (location.hash !== "#curators")
-                      history.pushState(null, "", "#curators");
-                  }}
-                  onSpace={sourceInScope}
-                  onProfile={() =>
-                    setDetail({ type: "profile", id: curator.id })
-                  }
-                />
-                <div className="canvas-area" ref={profileCanvas}>
-                  <div className="canvas-topbar">
-                    <div className="scope-control">
-                      <button
-                        className={scope === "all" ? "active" : ""}
-                        onClick={() => setScope("all")}
-                      >
-                        All spaces <span>{groups.length}</span>
-                      </button>
-                      <select
-                        aria-label="Focus on a space"
-                        value={scope}
-                        onChange={(e) => setScope(e.target.value)}
-                      >
-                        <option value="all">Focus on a space</option>
-                        {groups.map((g) => (
-                          <option key={g.id} value={g.id}>
-                            {g.name} · {g.events.length}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="view-control">
-                      <button
-                        aria-label="Curator overview"
-                        aria-pressed={mode === "overview"}
-                        className={mode === "overview" ? "active" : ""}
-                        onClick={() => setMode("overview")}
-                      >
-                        <Compass size={15} />
-                        <span>Overview</span>
-                      </button>
-                      <button
-                        aria-label="Curator milestones"
-                        aria-pressed={mode === "milestones"}
-                        className={mode === "milestones" ? "active" : ""}
-                        onClick={() => setMode("milestones")}
-                      >
-                        <Milestone size={14} />
-                        <span>Milestones</span>
-                      </button>
-                      <button
-                        aria-label="Evidence list"
-                        aria-pressed={mode === "activity"}
-                        className={mode === "activity" ? "active" : ""}
-                        onClick={() => setMode("activity")}
-                      >
-                        <List size={15} />
-                        <span>Activity</span>
-                      </button>
-                    </div>
-                  </div>
-                  {mode === "overview" ? (
-                    <ContributionStory
-                      key={`${curator.id}:${scope}:${days}`}
-                      curator={curator}
-                      snapshot={snapshot}
-                      events={scopedEvents}
-                      groups={groups}
-                      days={days}
-                      scope={scope}
-                      onScope={(id) => {
-                        setScope(id);
-                        setSource(null);
-                      }}
-                      onSource={(event) => setSource({ event })}
-                      onActivity={() => setMode("activity")}
-                    />
-                  ) : mode === "milestones" ? (
-                    <CuratorMilestones
-                      curator={curator}
-                      snapshot={snapshot}
-                      onSource={(event) => setSource({ event })}
-                    />
-                  ) : (
-                    <div className="activity-list">
-                      <EvidenceList
-                        key={`${curator.id}:${scope}:${days}`}
-                        events={scopedEvents}
-                        snapshot={snapshot}
-                        onSource={(event) => setSource({ event })}
-                      />
-                    </div>
-                  )}
-                  {mode === "activity" && (
-                    <div className="scope-message">
-                      <strong>
-                        {scopedEvents.length.toLocaleString()} contributions
-                      </strong>
-                      <span>
-                        {" "}
-                        ·{" "}
-                        {scope === "all"
-                          ? "across available histories"
-                          : (scopedGroups[0]?.name ?? "Selected space")}{" "}
-                        · {days ? `${days} days` : "all available history"}
+                <div className="profile-scroll" ref={profileCanvas}>
+                  <div className="profile-kicker case-kicker">
+                    <button onClick={() => navigate("season-1")}>People</button>
+                    <span>/</span>
+                    <span>
+                      {editor
+                        ? reviewReason(currentAnnotation)
+                        : "Profile & contributions"}
+                    </span>
+                    {editor && (
+                      <span className="case-state">
+                        {currentAnnotation?.review?.state === "completed"
+                          ? "Completed"
+                          : currentAnnotation?.review?.state === "follow-up"
+                            ? "Follow-up"
+                            : "Open review"}
                       </span>
-                    </div>
-                  )}
+                    )}
+                    {curator.directory && curator.directory !== "listed" && (
+                      <span className="case-state">
+                        {curator.directory === "archived"
+                          ? "Archived record"
+                          : "Outside the main directory"}
+                        {curator.duplicateOf && (
+                          <button
+                            className="text-button"
+                            onClick={() => openCurator(curator.duplicateOf!)}
+                          >
+                            {" "}
+                            Open linked profile
+                          </button>
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  <ProfilePage
+                    key={curator.id}
+                    curator={curator}
+                    snapshot={snapshot}
+                    allEvents={curator.accountIds.flatMap(
+                      (id) => activityIndex.get(id) ?? [],
+                    )}
+                    firstObserved={
+                      curator.accountIds
+                        .map(
+                          (id) => activityIndex.get(id)?.at(-1)?.occurredAt ?? null,
+                        )
+                        .filter((v): v is string => !!v)
+                        .sort()[0] ?? null
+                    }
+                    tab={mode}
+                    onTab={setMode}
+                    editor={editor}
+                    annotation={
+                      editor && reviewsReady
+                        ? (currentAnnotation ?? blankAnnotation(curator.id))
+                        : undefined
+                    }
+                    canEdit={canEdit}
+                    onQuickSave={quickSaved}
+                    onConflict={quickConflict}
+                    onAssess={() => setAssessment(true)}
+                    onOpen={openDetail}
+                    onSource={(event) => setSource({ event })}
+                    onSkill={(skill) => {
+                      setDirectorySkill(skill);
+                      setView("season-1");
+                      if (location.hash !== "#season-1")
+                        history.pushState(null, "", "#season-1");
+                    }}
+                    controls={windowControls}
+                    scopeControl={
+                      <div className="scope-control">
+                        <button
+                          className={scope === "all" ? "active" : ""}
+                          onClick={() => setScope("all")}
+                        >
+                          All spaces <span>{groups.length}</span>
+                        </button>
+                        <select
+                          aria-label="Focus on a space"
+                          value={scope}
+                          onChange={(e) => setScope(e.target.value)}
+                        >
+                          <option value="all">Focus on a space</option>
+                          {groups.map((g) => (
+                            <option key={g.id} value={g.id}>
+                              {g.name} · {g.events.length}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    }
+                    panels={{
+                      overview: (
+                        <ContributionStory
+                          key={`${curator.id}:${scope}:${days}`}
+                          curator={curator}
+                          snapshot={snapshot}
+                          events={scopedEvents}
+                          groups={groups}
+                          days={days}
+                          scope={scope}
+                          onScope={(id) => {
+                            setScope(id);
+                            setSource(null);
+                          }}
+                          onSource={(event) => setSource({ event })}
+                          onActivity={() => setMode("activity")}
+                        />
+                      ),
+                      achievements: (
+                        <CuratorAchievements
+                          curator={curator}
+                          snapshot={snapshot}
+                          onSource={(event) => setSource({ event })}
+                        />
+                      ),
+                      activity: (
+                        <>
+                          <div className="activity-list">
+                            <EvidenceList
+                              key={`${curator.id}:${scope}:${days}`}
+                              events={scopedEvents}
+                              snapshot={snapshot}
+                              onSource={(event) => setSource({ event })}
+                            />
+                          </div>
+                          <div className="scope-message">
+                            <strong>
+                              {scopedEvents.length.toLocaleString()} contributions
+                            </strong>
+                            <span>
+                              {" "}
+                              ·{" "}
+                              {scope === "all"
+                                ? "across available histories"
+                                : (scopedGroups[0]?.name ?? "Selected space")}{" "}
+                              · {days ? `${days} days` : "all available history"}
+                            </span>
+                          </div>
+                        </>
+                      ),
+                    }}
+                  />
                 </div>
                 {source && (
                   <SourceReader
@@ -1318,26 +1311,65 @@ export default function App() {
                   </button>
                 </Empty>
               )}
-              {view === "curators" && (
+              {(view === "season-1" || view === "season-2") && (
                 <CuratorDirectory
-                  key={directoryRequest}
+                  key={`${view}:${directoryRequest}`}
                   snapshot={snapshot}
                   events={recent}
                   annotations={editor ? annotations : []}
                   editor={editor}
+                  canEdit={canEdit}
+                  season={view === "season-2" ? "s2" : "s1"}
                   initialSkill={directorySkill}
                   initialSpace={directorySpace}
                   days={days}
                   onOpen={openCurator}
+                  onAssess={(id) => {
+                    openCurator(id);
+                    setAssessment(true);
+                  }}
+                  onQuickSave={quickSaved}
+                  onConflict={quickConflict}
                 />
               )}
+              {view === "map" && (
+                <GlobeMap snapshot={snapshot} onOpen={openCurator} />
+              )}
               {view === "spaces" && (
-                <SpaceDirectory
-                  snapshot={snapshot}
-                  events={recent}
-                  kind="all"
-                  onOpen={(id) => openDetail("space", id)}
-                />
+                <>
+                  <nav className="spaces-tabs" aria-label="Spaces sections">
+                    <button
+                      aria-current={spacesTab === "directory" ? "page" : undefined}
+                      onClick={() => setSpacesTab("directory")}
+                    >
+                      <Layers3 size={14} />
+                      Directory
+                    </button>
+                    <button
+                      aria-current={spacesTab === "health" ? "page" : undefined}
+                      onClick={() => setSpacesTab("health")}
+                    >
+                      <HeartPulse size={14} />
+                      Space health
+                    </button>
+                  </nav>
+                  {spacesTab === "health" ? (
+                    <SpaceHealth
+                      snapshot={snapshot}
+                      days={days}
+                      onSpace={(id) => openDetail("space", id)}
+                      onCurator={openCurator}
+                      onSource={(event) => setSource({ event })}
+                    />
+                  ) : (
+                    <SpaceDirectory
+                      snapshot={snapshot}
+                      events={recent}
+                      kind="all"
+                      onOpen={(id) => openDetail("space", id)}
+                    />
+                  )}
+                </>
               )}
               {view === "proposals" && (
                 <ProposalDirectory
@@ -1346,15 +1378,9 @@ export default function App() {
                   onOpen={(id) => openDetail("proposal", id)}
                 />
               )}
-              {(
-                [
-                  "activity",
-                  "changes",
-                  "governance",
-                  "health",
-                  "milestones",
-                ] as string[]
-              ).includes(view) && (
+              {(["activity", "changes", "governance"] as string[]).includes(
+                view,
+              ) && (
                 <ActivityWorkspace
                   snapshot={snapshot}
                   days={days}
@@ -1382,7 +1408,15 @@ export default function App() {
                   <ReviewDirectory
                     snapshot={snapshot}
                     annotations={annotations}
+                    activityIndex={activityIndex}
+                    canEdit={canEdit}
                     onOpen={openCurator}
+                    onAssess={(id) => {
+                      openCurator(id);
+                      setAssessment(true);
+                    }}
+                    onQuickSave={quickSaved}
+                    onConflict={quickConflict}
                     onImported={refreshReviews}
                   />
                 ) : (
@@ -1412,25 +1446,11 @@ export default function App() {
       )}
       {detail && (
         <TraceDialog
-          title={
-            detail.type === "profile"
-              ? "Curator record"
-              : detail.type === "space"
-                ? "Space record"
-                : "Proposal record"
-          }
+          title={detail.type === "space" ? "Space record" : "Proposal record"}
           onClose={() => setDetail(null)}
-          className={`record-dialog ${detail.type === "space" ? "space-dialog" : detail.type === "proposal" ? "proposal-dialog" : ""}`}
+          className={`record-dialog ${detail.type === "space" ? "space-dialog" : "proposal-dialog"}`}
         >
           <div className="detail-body">
-            {detail.type === "profile" && byId.get(detail.id) && (
-              <Profile
-                curator={byId.get(detail.id)!}
-                snapshot={snapshot}
-                annotation={editor ? annotationById.get(detail.id) : undefined}
-                onSpace={(id) => openDetail("space", id)}
-              />
-            )}
             {detail.type === "space" &&
               (snapshot.spaces.find((s) => s.id === detail.id) ? (
                 <SpaceDetail
@@ -1512,7 +1532,7 @@ export default function App() {
             <h2>Keep the context.</h2>
             <p>
               Atlas reports observed source history. A missing observation does
-              not establish inactivity, a Sybil identity, or online presence.
+              not establish inactivity, a dormant account, or online presence.
             </p>
             <dl className="facts">
               <div>
@@ -1936,8 +1956,10 @@ function SourceReader({
                   : e.kind === "comment"
                     ? "Comment activity observed"
                     : e.kind === "debate"
-                      ? "Recorded an edit to a Geo debate. This identifies the contributor who recorded the content, not necessarily a debate participant"
-                      : "Ranking activity observed"}
+                      ? `Took part in a Geo debate${e.stance ? `, ${e.stance === "supported" ? "supporting" : "opposing"} the claim` : ""}${e.target ? `: ${e.target}` : ""}. The date is when Geo recorded the debate, not necessarily when it took place`
+                      : e.kind === "entity-vote" && e.vote?.kind === 1
+                        ? "Took a position on a claim"
+                        : "Ranking activity observed"}
             {e.version != null ? ` · version ${e.version}` : ""}.
           </p>
           <small>
@@ -2095,92 +2117,5 @@ function SourceReader({
         <p>Source history is partial. Keep the wider context.</p>
       </footer>
     </aside>
-  );
-}
-function Profile({
-  curator: c,
-  snapshot,
-  onSpace,
-  annotation,
-}: {
-  curator: Curator;
-  snapshot: Snapshot;
-  onSpace: (id: string) => void;
-  annotation?: Annotation;
-}) {
-  const memberships = snapshot.memberships.filter((m) =>
-    c.accountIds.includes(m.accountId),
-  );
-  return (
-    <>
-      <div className="profile-heading">
-        <Avatar curator={c} large />
-        <div>
-          <span className="eyebrow">Curator record · {c.identity}</span>
-          <h2>{c.name}</h2>
-        </div>
-      </div>
-      <p>
-        {c.description || "No description is available in the source profile."}
-      </p>
-      <TopicTag curator={c} />
-      <SocialLinks curator={c} />
-      {!!c.profileContext?.links.length && (
-        <p className="context-provenance">
-          Social links and follower counts are preserved from the original
-          Atlas.
-        </p>
-      )}
-      <ReviewBadges annotation={annotation} />
-      {c.skills.length > 0 && (
-        <div className="profile-skills">
-          {c.skills.map((s) => (
-            <span key={s}>{s}</span>
-          ))}
-        </div>
-      )}
-      <h3>Mapped space relationships</h3>
-      {[...new Set(memberships.map((m) => m.spaceId))].map((id) => (
-        <button className="source-space" key={id} onClick={() => onSpace(id)}>
-          <Layers3 size={16} />
-          <span>
-            {snapshot.spaces.find((s) => s.id === id)?.name ?? id}
-            <small>
-              {[
-                ...new Set(
-                  memberships
-                    .filter((m) => m.spaceId === id)
-                    .map((m) => m.role),
-                ),
-              ].join(" · ")}
-            </small>
-          </span>
-          <ArrowUpRight size={14} />
-        </button>
-      ))}
-      {!memberships.length && (
-        <p>No mapped membership relationship has been resolved.</p>
-      )}
-      <h3>Identity references</h3>
-      <div className="source-details">
-        <code>Curator: {c.id}</code>
-        {c.profileId && <code>Profile: {c.profileId}</code>}
-        {c.accountIds.map((id) => (
-          <a
-            className="source-link"
-            key={id}
-            href={geoSpaceUrl(id)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Account: {id}
-            <ArrowUpRight size={13} />
-          </a>
-        ))}
-        {c.legacyIds.map((id) => (
-          <code key={id}>Preserved workspace ID: {id}</code>
-        ))}
-      </div>
-    </>
   );
 }

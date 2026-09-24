@@ -34,6 +34,27 @@
   position: relative;
   overflow: visible;
 }
+/* Tabs on the left, the three view actions on the right of the same rule, so the
+ * filter row below holds only filters and never wraps the actions under them. */
+.insight-tabrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 21px;
+}
+.insight-tabrow .insight-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  border-bottom: 0;
+}
+.insight-tabrow .insight-toolbar-actions {
+  flex: 0 0 auto;
+  margin-left: 0;
+  flex-wrap: nowrap;
+}
 .insight-tabs {
   display: flex;
   gap: 22px;
@@ -947,6 +968,19 @@
   }
 }
 @media (max-width: 800px) {
+  .insight-tabrow {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .insight-tabrow .insight-tabs {
+    flex-basis: 100%;
+  }
+  .insight-tabrow .insight-toolbar-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+  }
   .insight-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -957,8 +991,7 @@
     flex: 1;
     min-width: 120px;
   }
-  .insight-filterbar select,
-  .insight-filterbar .ui-select-trigger {
+  .insight-filterbar select {
     max-width: 100%;
     width: 100%;
   }

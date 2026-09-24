@@ -4,18 +4,19 @@ Atlas is a workspace for exploring the people, contributions and relationships s
 
 ## Product
 
-- **Activity first:** an animated contribution overview with individual-person filters, 7-day through all-history windows, contribution mix, source inspection and saved public views. Debates are attributed to the accounts recording them in Geo.
-- **People:** visible filters, recent contributions by default, X / GitHub / LinkedIn follower sorting, automatic activity labels and multiple work tags, profile comparison and CSV exports.
-- **What changed?:** consecutive-period contribution comparisons with person/source drilldowns.
-- **Milestones:** source-backed contribution progress on individual profiles.
-- **Governance and space health:** proposal states, tallies, execution timing, live proposed-data comparisons, full space windows with separate Members and Editors tabs, contribution concentration and participation comparisons.
-- **Editor reviews:** private classifications, linked stars/tiers, S1 Curator and Debater roles, optional source citations, ownership, priority and due dates. Revision checks and audit history protect saved work.
-- **Landing page:** the bare URL introduces Atlas with figures read from the current source snapshot; every workspace link (`#activity`, `#curators`, `#curator/…`) still opens the workspace directly.
+- **Activity first:** a contribution overview with individual-person filters, 7-day through all-history windows, the contribution mix, a closer look at changes, and a stream that switches between contributions and achievements. The four figure cards stay behind a small **+**. Debate participation is attributed to each verified participant.
+- **Season 1 and Season 2 curators:** the directory split by when each person joined Geo (before or from 15 August 2026), with editors and the Geo team on both pages. Filters: topic, space, contribution type, activity (observed status and work labels), community role (season, debater, space editor) and Geo team; editors add classification, tier and stars. Follower sorting, every public link a person lists, profile comparison and CSV exports.
+- **Person pages:** Geo's profile facts (cover, role, school, location, joined date, bio, experience, education, links), figures read live from Geo behind a small **+**, and tabs for debates, positions on claims, proposals, posts, activity and achievements.
+- **Map:** a globe of curators placed by the location on their Geo profile.
+- **What changed?:** consecutive-period contribution comparisons with person/source drilldowns. Editors can open **More stats** for engagement figures and page-visit counts; both are hidden by default.
+- **Governance and spaces:** proposal states, tallies, execution timing, live proposed-data comparisons, full space windows with separate Members and Editors tabs, and a Space health tab with contribution concentration and participation comparisons.
+- **Editor reviews:** a one-line quick assessment (observed status, classification, stars with linked tier, Geo team role) that saves as it changes, on cards, profiles and the Team assessments page; a full assessment with notes, source citations, ownership, priority and due dates. Classifications are Unreviewed, Confirmed curator, Duplicate / test and Dormant. Revision checks and audit history protect saved work.
+- **Landing page:** the bare URL introduces Atlas and explains how it works, from Geo's public record through the sync worker and Neo4j to the workspace; every workspace link (`#activity`, `#curators`, `#curator/…`) still opens the workspace directly.
 - **Google/email access:** Privy authentication with server-verified identities and explicit editor invitations. Public browsing requires no login.
 
-Automatic Active / Inactive labels describe a 90-day observation rule, with Unknown for insufficient or stale data. They do not overwrite team assessments or establish a Sybil classification. Atlas writes its own reviews; it does not remove curators or submit governance changes to Geo. Email outreach is on hold.
+Automatic Active / Inactive labels describe a 90-day observation rule, with Unknown for insufficient or stale data. They are shown beside every profile and are never a classification. Atlas writes its own reviews; it does not remove curators or submit governance changes to Geo. Email outreach is on hold.
 
-See [the latest QA changes and tag rules](docs/QA-SEPTEMBER-20.md) and [metric definitions](docs/ACTIVITY-ANALYTICS.md).
+See [the 24 September final feedback round](docs/FEEDBACK-SEPTEMBER-24.md), [the profile, season, debate and map changes](docs/PROFILES-SEASONS-MAP.md), [the 20 September QA changes and tag rules](docs/QA-SEPTEMBER-20.md) and [metric definitions](docs/ACTIVITY-ANALYTICS.md).
 
 ## Stack
 

@@ -56,7 +56,8 @@ test("debate enrichment preserves a single edit, all typed contexts, and the act
   );
   assert.equal(debate.id, event.id);
   assert.equal(debate.accountId, "recorder");
-  assert.equal(debate.kind, "debate");
+  // Editing a debate record is not a debate; the only other typed context wins.
+  assert.equal(debate.kind, "comment");
   assert.deepEqual(debate.observedKinds, ["comment", "debate"]);
   assert.deepEqual(debate.spaceIds, ["space-1", "space-2"]);
   const s = { ...snapshot(), activities: [debate, debate] };
@@ -69,7 +70,7 @@ test("debate enrichment preserves a single edit, all typed contexts, and the act
       { ...defaultAnalyticsFilters, kind: "debate", person: "recorder" },
       Date.parse(at),
     ).current.length,
-    1,
+    0,
   );
   assert.equal(
     buildAnalytics(
@@ -188,7 +189,11 @@ for (const ambiguous of [false, true])
     const s = snapshot();
     await syncSemanticActivity(s, ["debate"]);
     assert.equal(s.activities.length, 1);
-    assert.equal(s.activities[0].kind, ambiguous ? "edit" : "debate");
+    assert.equal(s.activities[0].kind, "edit");
+    assert.deepEqual(
+      s.activities[0].observedKinds ?? [],
+      ambiguous ? [] : ["debate"],
+    );
     assert.equal(s.activities[0].accountId, "recorder");
     assert.ok(queries[0].includes(SEMANTIC_TYPES.debate));
     assert.equal(s.coverage[0].state, "partial");

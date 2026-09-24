@@ -6,9 +6,20 @@ export type ActivityKind =
   | "comment"
   | "debate"
   | "ranking";
+/** Team classification. Active or inactive is an automatic observation, never
+ * a classification. `inactive`, `sybil` and `dormant-sybil` are retained from
+ * older saves and read as Dormant (see `normalizeStatus`). */
 export type Classification =
-  "new" | "active" | "inactive" | "duplicate" | "sybil" | "dormant-sybil";
+  | "new"
+  | "active"
+  | "duplicate"
+  | "dormant"
+  | "inactive"
+  | "sybil"
+  | "dormant-sybil";
 export type Tier = "" | "platinum" | "gold" | "silver" | "copper";
+/** Geo team roles a reviewer assigns. `s1-curator` and `debater` are retained
+ * from older saves only: both are observed automatically now (`shared/roles.ts`). */
 export type InternalRole =
   | ""
   | "core-team"
@@ -50,6 +61,56 @@ export interface Curator {
       followers?: number;
     }[];
   };
+  /** Public facts read from the person's Geo profile entity during sync. */
+  geoProfile?: GeoProfile;
+}
+export interface ProfileLink {
+  /** Lower-case platform key (x, github, linkedin, website, substack, …). */
+  platform: string;
+  label: string;
+  url: string;
+}
+export interface GeoProfile {
+  /** Mapping version; a newer mapper rereads the profile before its daily recheck. */
+  version?: number;
+  checkedAt: string;
+  /** Geo profile entity creation time: what Geo shows as "Joined". */
+  joinedAt: string | null;
+  links: ProfileLink[];
+  location?: {
+    name: string;
+    lat?: number;
+    lng?: number;
+    /** Coordinates from Geo's place record, or a country-centroid lookup by name. */
+    source: "geo" | "country-lookup";
+    relation: "lives-in" | "country";
+  };
+  organizations: string[];
+  roles: string[];
+  skills: string[];
+  education: string[];
+  /** Markdown from the profile's text blocks, in page order. */
+  bio?: string;
+  coverUri?: string;
+  /** Cached cover image path, when the source image could be fetched. */
+  cover?: string;
+  /** Listed in Geo's public "Geo team" list. */
+  geoTeam?: boolean;
+}
+export interface Debate {
+  id: string;
+  name: string;
+  spaceId: string | null;
+  spaceIds: string[];
+  createdAt: string;
+  claimId?: string;
+  claimName?: string;
+  participants: {
+    accountId: string;
+    stance: "supported" | "opposed" | null;
+  }[];
+  videoId?: string;
+  transcriptId?: string;
 }
 export interface Space {
   id: string;
@@ -80,6 +141,12 @@ export interface Activity {
   sourceId: string;
   version?: number;
   attribution: "source" | "unknown";
+  /** Entity votes: Geo's vote kind (1 = position on a claim) and value (0 agree/up, 1 disagree/down, 2 withdrawn). */
+  vote?: { kind: number; value: number };
+  /** Resolved name of the voted or debated record. */
+  target?: string;
+  /** Debate participation: the participant's recorded stance. */
+  stance?: "supported" | "opposed";
 }
 export interface Proposal {
   workTypes?: ("injection" | "dataset" | "fact-check")[];
@@ -160,6 +227,8 @@ export interface Snapshot {
   syncErrors: string[];
   /** Public Geo attendance, kept separate from authored contributions. */
   communityCalls?: CommunityCall[];
+  /** Every Geo debate record with its participants; participation is also an Activity. */
+  debates?: Debate[];
   debateParticipation?: {
     relationId: string;
     accountId: string;
@@ -195,28 +264,55 @@ export interface Session {
   email?: string;
   privyAppId?: string;
 }
-export const STATUS = {
+/** The four classifications a reviewer can choose. */
+export const CLASSIFICATIONS = ["new", "active", "duplicate", "dormant"] as const;
+export type SelectableClassification = (typeof CLASSIFICATIONS)[number];
+export const STATUS: Record<Classification, { label: string; color: string }> = {
   new: { label: "Unreviewed", color: "#ffffff" },
-  active: { label: "Active", color: "#007a3f" },
-  inactive: { label: "Inactive", color: "#f6e7b8" },
+  active: { label: "Confirmed curator", color: "#007a3f" },
   duplicate: { label: "Duplicate / test", color: "#000000" },
-  sybil: { label: "Sybil", color: "#5a1a1a" },
-  "dormant-sybil": { label: "Dormant Sybil", color: "#4a2f12" },
+  dormant: { label: "Dormant", color: "#4a2f12" },
+  // Retained values from earlier saves; every one of them now reads as Dormant.
+  inactive: { label: "Dormant", color: "#4a2f12" },
+  sybil: { label: "Dormant", color: "#4a2f12" },
+  "dormant-sybil": { label: "Dormant", color: "#4a2f12" },
 };
+/** Older saves used Inactive, Sybil and Dormant Sybil. The team keeps one
+ * word for all of them: Dormant. Active/inactive is observed, not classified. */
+export function normalizeStatus(
+  status: Classification | undefined,
+): SelectableClassification {
+  if (!status || status === "new") return "new";
+  if (status === "active" || status === "duplicate" || status === "dormant")
+    return status;
+  return "dormant";
+}
 export const TIERS = {
   platinum: "#e5e4e2",
   gold: "#d4af37",
   silver: "#aeb4b8",
   copper: "#b87333",
 };
-export const INTERNAL_ROLES = {
+/** Geo team roles a reviewer assigns. */
+export const GEO_TEAM_ROLES = {
+  "core-team": { label: "Core Team", color: "#00167a" },
+  "core-devs": { label: "Core Dev", color: "#1f48ff" },
+  "content-editors": { label: "Content Editor", color: "#7a0046" },
+  "content-devs": { label: "Content Dev", color: "#561269" },
+} as const;
+export type GeoTeamRole = keyof typeof GEO_TEAM_ROLES;
+export const INTERNAL_ROLES: Record<
+  Exclude<InternalRole, "">,
+  { label: string; color: string }
+> = {
+  ...GEO_TEAM_ROLES,
   "s1-curator": { label: "S1 Curator", color: "#286e72" },
   debater: { label: "Debater", color: "#8062a3" },
-  "core-team": { label: "Geo Core Team", color: "#00167a" },
-  "core-devs": { label: "Geo Core Devs", color: "#1f48ff" },
-  "content-editors": { label: "Geo Content Editors", color: "#7a0046" },
-  "content-devs": { label: "Geo Content Devs", color: "#561269" },
 };
+/** Season and debater roles are observed now, so a retained manual value reads as none. */
+export function normalizeRole(role: InternalRole | undefined): GeoTeamRole | "" {
+  return role && role in GEO_TEAM_ROLES ? (role as GeoTeamRole) : "";
+}
 /** New review saves use one rating scale. Legacy backup values remain intact until edited. */
 export function tierForRating(rating: number): Tier {
   return rating >= 5

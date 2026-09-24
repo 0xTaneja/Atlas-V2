@@ -1,0 +1,731 @@
+/* Person profile: a Geo-style page (cover, identity, figures, tabs) in Atlas's
+ * cream/forest/Pinkberry system. Replaces the side rail and the canvas topbar.
+ * The page, its breadcrumb and every block inside share one measure, so the
+ * left edges line up from the kicker down to the contribution rhythm. */
+.product-workspace .profile-workbench {
+  --profile-measure: 1560px;
+  --profile-gutter: 28px;
+}
+.product-workspace .profile-page {
+  --pf-border: var(--line);
+  --pf-chip: #f6f4ee;
+  --pf-muted: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 0 var(--profile-gutter) 40px;
+  max-width: var(--profile-measure);
+  margin: 0 auto;
+  width: 100%;
+}
+.product-workspace .profile-workbench .profile-kicker {
+  width: 100%;
+  max-width: var(--profile-measure);
+  margin: 0 auto 10px;
+  padding: 0 var(--profile-gutter);
+  font-size: 12px;
+}
+.product-workspace .profile-hero {
+  position: relative;
+  border: 1px solid var(--pf-border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.product-workspace .profile-cover {
+  height: 170px;
+  background:
+    radial-gradient(120% 90% at 15% 20%, hsl(var(--avatar-hue) 45% 78% / 0.9), transparent 60%),
+    radial-gradient(90% 80% at 85% 80%, hsl(calc(var(--avatar-hue) + 60) 40% 72% / 0.85), transparent 55%),
+    linear-gradient(120deg, #263f35, #3b5d4d 60%, #5c3a4a);
+}
+.product-workspace .profile-cover.has-image {
+  background: #dcd8cd;
+}
+.product-workspace .profile-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.product-workspace .profile-identity {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 18px;
+  align-items: start;
+  padding: 0 24px 6px;
+}
+.product-workspace .profile-identity > .avatar.large {
+  width: 96px;
+  height: 96px;
+  margin-top: -48px;
+  border: 4px solid var(--surface);
+  border-radius: 18px;
+  box-shadow: 0 6px 18px rgb(20 30 25 / 14%);
+  font-size: 30px;
+}
+.product-workspace .profile-title {
+  padding-top: 14px;
+  min-width: 0;
+}
+.product-workspace .profile-title h2 {
+  margin: 0 0 4px;
+  font-size: clamp(24px, 2.4vw, 30px);
+  letter-spacing: -0.6px;
+  line-height: 1.15;
+}
+.product-workspace .profile-headline {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: var(--text);
+}
+.product-workspace .profile-headline span {
+  color: var(--pf-muted);
+}
+.product-workspace .profile-headline svg {
+  color: var(--pf-muted);
+  flex: 0 0 auto;
+}
+.product-workspace .profile-title .profile-facts {
+  margin: 8px 0 8px;
+  font-size: 12px;
+  color: var(--text);
+}
+.product-workspace .profile-title .activity-summary {
+  margin-top: 4px;
+}
+/* The status chip and its explanation button stay together in the hero
+ * instead of the button drifting to the far edge of the title column. */
+.product-workspace .profile-title .activity-summary-line {
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+  gap: 8px;
+}
+.product-workspace .profile-title .activity-explain {
+  margin-left: 0;
+}
+.product-workspace .profile-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding-top: 14px;
+}
+.product-workspace .profile-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 12px 24px 16px;
+  border-top: 1px solid var(--pf-border);
+}
+.product-workspace .profile-stats {
+  display: flex;
+  gap: 8px;
+}
+.product-workspace .profile-stats button {
+  display: grid;
+  gap: 1px;
+  min-width: 94px;
+  padding: 8px 12px;
+  border: 1px solid var(--pf-border);
+  border-radius: 8px;
+  background: var(--pf-chip);
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.product-workspace .profile-stats button:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.product-workspace .profile-stats strong {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.3px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.product-workspace .profile-stats span {
+  font-size: 11px;
+  color: var(--pf-muted);
+}
+.product-workspace .profile-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.product-workspace .profile-links .curator-socials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.product-workspace .profile-links .curator-socials a,
+.product-workspace .profile-links .profile-geo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--pf-border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.product-workspace .profile-links .curator-socials a:hover,
+.product-workspace .profile-links .profile-geo:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.product-workspace .profile-links .curator-socials a small {
+  font-size: 10px;
+  color: var(--pf-muted);
+}
+.product-workspace .profile-links .socials-empty {
+  font-size: 12px;
+  color: var(--pf-muted);
+}
+.product-workspace .profile-review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--pf-border);
+  background: #f5f3ed;
+}
+.product-workspace .profile-review h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--pf-muted);
+}
+.product-workspace .profile-review .review-badges {
+  margin: 0;
+}
+
+/* Tabs */
+.product-workspace .profile-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--pf-border);
+}
+.product-workspace .profile-tab-list {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.product-workspace .profile-tab-list button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-bottom: 2px solid transparent;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--pf-muted);
+}
+.product-workspace .profile-tab-list button b {
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--pf-chip);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+}
+.product-workspace .profile-tab-list button[aria-current="page"] {
+  color: var(--ink);
+  border-color: var(--accent);
+  font-weight: 650;
+}
+.product-workspace .profile-tab-list button[aria-current="page"] b {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+.product-workspace .profile-tabs .scope-control {
+  margin: 0 0 0 auto;
+}
+.product-workspace .profile-live-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--pf-muted);
+}
+.product-workspace .profile-live-note.is-error {
+  color: #8a5a1f;
+}
+
+/* Sections. The About/Experience pair and the contribution story below use
+ * the same two-column split, so their left and right edges line up. */
+.product-workspace .profile-about-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 18px;
+}
+.product-workspace .profile-read-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.product-workspace .profile-overview .contribution-story {
+  padding: 0;
+}
+.product-workspace .profile-overview .story-columns {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 18px;
+  margin-top: 18px;
+}
+.product-workspace .profile-overview .story-timeline,
+.product-workspace .profile-overview .story-spaces {
+  padding: 20px 22px;
+  border: 1px solid var(--pf-border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.product-workspace .profile-overview .story-rhythm {
+  border-radius: 12px;
+}
+/* The list grows with the page; the page is the only thing that scrolls. */
+.product-workspace .profile-overview .story-events {
+  max-height: none;
+  overflow: visible;
+}
+.product-workspace .profile-overview .story-section-heading {
+  margin-bottom: 8px;
+}
+.product-workspace .profile-overview .story-section-heading h3 {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+  margin-top: 4px;
+}
+.product-workspace .profile-overview .story-event:first-child {
+  border-top: 0;
+}
+.product-workspace .profile-overview .story-space:first-of-type {
+  border-top: 0;
+}
+/* Achievements and the activity feed sit in the same card as every other tab. */
+.product-workspace .profile-page .curator-milestones {
+  padding: 20px 22px;
+  border: 1px solid var(--pf-border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.product-workspace .profile-page .curator-milestones > p {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  color: var(--pf-muted);
+}
+.product-workspace .profile-page .activity-list {
+  padding: 4px 22px 12px;
+  border: 1px solid var(--pf-border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.product-workspace .profile-page .scope-message {
+  padding: 12px 4px 0;
+  font-size: 12.5px;
+  color: var(--pf-muted);
+}
+.product-workspace .profile-section {
+  padding: 20px 22px;
+  border: 1px solid var(--pf-border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.product-workspace .profile-section h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+}
+.product-workspace .profile-section h3 + h3,
+.product-workspace .profile-section ol + h3,
+.product-workspace .profile-section p + h3,
+.product-workspace .profile-section div + h3 {
+  margin-top: 22px;
+}
+.product-workspace .profile-section h3 span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--pf-muted);
+}
+.product-workspace .profile-prose {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text);
+}
+.product-workspace .profile-prose.is-secondary {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--pf-border);
+  color: var(--pf-muted);
+  font-size: 13px;
+}
+.product-workspace .markdown {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text);
+}
+.product-workspace .markdown p {
+  margin: 0 0 10px;
+}
+.product-workspace .markdown h3,
+.product-workspace .markdown h4,
+.product-workspace .markdown h5 {
+  margin: 14px 0 6px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.product-workspace .markdown ul {
+  margin: 0 0 10px;
+  padding-left: 18px;
+}
+.product-workspace .markdown a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.product-workspace .markdown code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--pf-chip);
+  font-size: 12px;
+}
+.product-workspace .profile-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+.product-workspace .profile-skills button {
+  padding: 4px 9px;
+  border: 1px solid var(--pf-border);
+  border-radius: 6px;
+  background: var(--pf-chip);
+  font-size: 12px;
+  color: var(--text);
+}
+.product-workspace .profile-skills button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.product-workspace .profile-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 14px;
+}
+.product-workspace .profile-timeline li {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 8px;
+}
+.product-workspace .profile-timeline li > svg {
+  margin-top: 3px;
+  padding: 6px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--pf-chip);
+  color: var(--forest);
+}
+.product-workspace .profile-timeline strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+}
+.product-workspace .profile-timeline li > div > span {
+  font-size: 12px;
+  color: var(--pf-muted);
+}
+.product-workspace .profile-role {
+  display: grid;
+  margin-top: 4px;
+}
+.product-workspace .profile-role span {
+  font-size: 13px;
+  color: var(--text);
+}
+.product-workspace .profile-timeline small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--pf-muted);
+}
+.product-workspace .profile-timeline p {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text);
+}
+.product-workspace .profile-spaces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.product-workspace .profile-spaces button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border: 1px solid var(--pf-border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--ink);
+}
+.product-workspace .profile-spaces button:hover {
+  border-color: var(--accent);
+}
+.product-workspace .profile-spaces i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.product-workspace .profile-spaces small {
+  color: var(--pf-muted);
+}
+.product-workspace .profile-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--pf-muted);
+}
+.product-workspace .profile-footnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 16px 0 0;
+  font-size: 12px;
+  color: var(--pf-muted);
+}
+.product-workspace .profile-footnote svg {
+  margin-left: 6px;
+}
+
+/* Debate cards and position rows */
+.product-workspace .profile-list {
+  display: grid;
+  gap: 10px;
+}
+.product-workspace .profile-list > h3 {
+  margin-bottom: 4px;
+}
+.product-workspace .debate-card {
+  padding: 14px 16px;
+  border: 1px solid var(--pf-border);
+  border-left: 3px solid var(--state-quieter-bar);
+  border-radius: 10px;
+  background: #fbfaf6;
+}
+.product-workspace .debate-card[data-stance="supported"] {
+  border-left-color: var(--state-increased-bar);
+}
+.product-workspace .debate-card[data-stance="opposed"] {
+  border-left-color: var(--state-decreased-bar);
+}
+.product-workspace .debate-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.product-workspace .debate-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--pf-muted);
+}
+.product-workspace .debate-card h4 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  line-height: 1.35;
+  letter-spacing: -0.2px;
+}
+.product-workspace .debate-title,
+.product-workspace .debate-others {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.product-workspace .debate-others button {
+  color: var(--accent);
+  font-weight: 600;
+}
+.product-workspace .debate-card footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.product-workspace .debate-card footer a,
+.product-workspace .debate-card footer .text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.product-workspace .stance-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--state-quieter-tint);
+  color: var(--state-quieter-ink);
+  white-space: nowrap;
+}
+.product-workspace .stance-chip.is-supported {
+  background: var(--state-increased-tint);
+  color: var(--state-increased-ink);
+}
+.product-workspace .stance-chip.is-opposed {
+  background: var(--state-decreased-tint);
+  color: var(--state-decreased-ink);
+}
+.product-workspace .position-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--pf-border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.product-workspace .position-row strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.product-workspace .position-row small {
+  font-size: 11.5px;
+  color: var(--pf-muted);
+}
+.product-workspace .position-row > a,
+.product-workspace .position-row > .icon-button {
+  color: var(--pf-muted);
+}
+.product-workspace .position-row > a:hover,
+.product-workspace .position-row > .icon-button:hover {
+  color: var(--accent);
+}
+.product-workspace .proposal-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--pf-chip);
+  color: var(--forest);
+}
+
+/* The workbench keeps the source reader beside the page */
+.product-workspace .profile-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+.product-workspace .profile-workbench.reader-open {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+}
+.product-workspace .profile-workbench .profile-scroll {
+  overflow-y: auto;
+  min-height: 0;
+  padding-top: 18px;
+}
+
+@media (max-width: 1100px) {
+  .product-workspace .profile-about-grid {
+    grid-template-columns: 1fr;
+  }
+  .product-workspace .profile-workbench.reader-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .product-workspace .profile-workbench {
+    --profile-gutter: 14px;
+  }
+  .product-workspace .profile-page {
+    padding-bottom: 24px;
+  }
+  .product-workspace .profile-overview .story-timeline,
+  .product-workspace .profile-overview .story-spaces,
+  .product-workspace .profile-page .curator-milestones,
+  .product-workspace .profile-page .activity-list {
+    padding: 14px;
+  }
+  .product-workspace .profile-cover {
+    height: 120px;
+  }
+  .product-workspace .profile-identity {
+    grid-template-columns: auto 1fr;
+    padding: 0 14px 4px;
+  }
+  .product-workspace .profile-identity > .avatar.large {
+    width: 72px;
+    height: 72px;
+    margin-top: -36px;
+    font-size: 22px;
+  }
+  .product-workspace .profile-controls {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    padding-top: 6px;
+  }
+  .product-workspace .profile-strip,
+  .product-workspace .profile-review {
+    padding: 12px 14px;
+  }
+  .product-workspace .profile-stats {
+    flex-wrap: wrap;
+  }
+  .product-workspace .profile-stats button {
+    min-width: calc(50% - 4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-workspace .profile-stats button,
+  .product-workspace .profile-links a {
+    transition: none;
+  }
+}

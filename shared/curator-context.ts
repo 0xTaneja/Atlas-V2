@@ -1,7 +1,13 @@
 import type { Activity, Annotation, Curator, Snapshot } from "./model";
 import { citationKey, eventSpaces, proposalEvent } from "./trace";
 import { activityStatusFromLast, followerCount } from "./analytics";
-import { displayedTier } from "./model";
+import { displayedTier, normalizeStatus } from "./model";
+import {
+  communityRoles,
+  hasCommunityRole,
+  matchesGeoTeam,
+  type CommunityRoleFilter,
+} from "./roles";
 
 export const TOPICS: Record<string, string> = {
   "Geo Builders": "#c77d49",
@@ -88,11 +94,16 @@ export type DirectoryFilters = {
   social: string;
   status: string;
   tier: string;
+  /** Geo team: `geo` is Geo's public list; a role key is a reviewer assignment. */
   team: string;
   rating: string;
   directory?: string;
   followers?: string;
   activityStatus?: string;
+  /** Contribution type, as on Activity; narrows the events behind each card. */
+  kind?: string;
+  /** Observed community role: season, debater or space editor. */
+  role?: CommunityRoleFilter | "";
 };
 export const emptyDirectoryFilters: DirectoryFilters = {
   query: "",
@@ -108,6 +119,8 @@ export const emptyDirectoryFilters: DirectoryFilters = {
   directory: "listed",
   followers: "",
   activityStatus: "",
+  kind: "all",
+  role: "",
 };
 export function filterCurators(
   snapshot: Snapshot,
@@ -115,14 +128,29 @@ export function filterCurators(
   filters: DirectoryFilters,
   annotations: Annotation[],
   editor: boolean,
+  /** All-history events and earliest observation per person, for observed roles. */
+  history?: {
+    events: (c: Curator) => Activity[];
+    firstObserved: (c: Curator) => string | null;
+  },
 ) {
   const byId = new Map(
     (editor ? annotations : []).map((a) => [a.curatorId, a]),
   );
+  const rolesOf = (c: Curator) =>
+    communityRoles(
+      c,
+      snapshot,
+      history?.events(c) ?? index.get(c.id)!.events,
+      history?.firstObserved(c) ?? null,
+    );
   return snapshot.curators.filter((c) => {
     const row = index.get(c.id)!,
       a = byId.get(c.id);
+    const roles = filters.role || filters.team ? rolesOf(c) : null;
     return (
+      (!filters.role || hasCommunityRole(roles!, filters.role)) &&
+      matchesGeoTeam(filters.team, roles ?? { geoTeam: false }, a, editor) &&
       (!filters.directory ||
         filters.directory === "all" ||
         (c.directory ?? "listed") === filters.directory) &&
@@ -147,12 +175,12 @@ export function filterCurators(
         activityStatusFromLast(c, row.last, snapshot) ===
           filters.activityStatus) &&
       (!editor ||
-        ((!filters.status || (a?.status ?? "new") === filters.status) &&
+        ((!filters.status ||
+          normalizeStatus(a?.status) === filters.status) &&
           (!filters.tier ||
             (filters.tier === "none"
               ? !displayedTier(a)
               : displayedTier(a) === filters.tier)) &&
-          (!filters.team || a?.internalRole === filters.team) &&
           (!filters.rating ||
             (filters.rating === "unrated"
               ? !a?.rating

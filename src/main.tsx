@@ -13,6 +13,9 @@ import "./editorial.css";
 import "./spaces.css";
 import "./people.css";
 import "./infinite-scroll.css";
+import "./profile.css";
+import "./map.css";
+import "./controls.css";
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <Root />

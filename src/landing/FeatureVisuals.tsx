@@ -204,43 +204,76 @@ export function HealthVisual() {
   );
 }
 
-const MILESTONES = [
-  "First contribution",
-  "First proposal",
-  "First governance vote",
-  "Three active days",
-  "Work in three spaces",
-  "Back after 30 quiet days",
+/* Abstract globe: graticule arcs and a handful of clustered points at
+ * plausible positions. No point is a real person's location. */
+const PINS: [number, number, number][] = [
+  [31, 38, 3],
+  [47, 33, 2],
+  [52, 45, 4],
+  [58, 40, 1],
+  [66, 52, 2],
+  [38, 62, 1],
+  [72, 66, 1],
+  [26, 52, 1],
 ];
 
-export function MilestonesVisual() {
+export function MapVisual() {
   return (
-    <m.div className="fv-milestones" {...inView}>
-      <m.i
-        className="fv-milestone-line"
-        aria-hidden="true"
-        variants={grow(0.2, 1.4)}
-      />
-      <m.ol variants={group(0.16, 0.25)}>
-        {MILESTONES.map((label) => (
-          <m.li
-            key={label}
-            variants={{
-              hidden: { opacity: 0, scale: 0.6 },
-              shown: {
-                opacity: 1,
-                scale: 1,
-                transition: bouncy,
-              },
-            }}
-          >
-            <b aria-hidden="true">
-              <Check size={12} />
-            </b>
-            {label}
-          </m.li>
+    <m.div className="fv-map" aria-hidden="true" {...inView}>
+      <div className="fv-globe">
+        <svg viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="46" className="fv-globe-disc" />
+          {[-30, 0, 30].map((d) => (
+            <ellipse
+              key={`lat${d}`}
+              cx="50"
+              cy={50 + d * 0.9}
+              rx={Math.sqrt(46 * 46 - (d * 0.9) ** 2)}
+              ry={Math.sqrt(46 * 46 - (d * 0.9) ** 2) * 0.22}
+              className="fv-globe-line"
+            />
+          ))}
+          {[14, 30, 46].map((rx) => (
+            <ellipse
+              key={`lon${rx}`}
+              cx="50"
+              cy="50"
+              rx={rx}
+              ry="46"
+              className="fv-globe-line"
+            />
+          ))}
+          <line x1="50" y1="4" x2="50" y2="96" className="fv-globe-line" />
+        </svg>
+        <m.ol variants={group(0.08, 0.3)}>
+          {PINS.map(([x, y, n], i) => (
+            <m.li
+              key={i}
+              style={{ left: `${x}%`, top: `${y}%` }}
+              data-size={n}
+              variants={{
+                hidden: { opacity: 0, scale: 0.4 },
+                shown: { opacity: 1, scale: 1, transition: bouncy },
+              }}
+            >
+              {n > 1 && <b>{n}</b>}
+            </m.li>
+          ))}
+        </m.ol>
+      </div>
+      <div className="fv-map-list">
+        <span className="fv-map-title">Located curators</span>
+        {["Lisbon", "Berlin", "Nairobi", "Buenos Aires"].map((city, i) => (
+          <span className="fv-map-row" key={city}>
+            <i />
+            <span>{city}</span>
+            <small>{[3, 4, 2, 1][i]}</small>
+          </span>
         ))}
-      </m.ol>
+        <span className="fv-map-note">
+          <Check size={11} /> From Geo profile locations
+        </span>
+      </div>
     </m.div>
   );
 }

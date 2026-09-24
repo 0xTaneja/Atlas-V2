@@ -62,6 +62,29 @@ const snapshot: Snapshot = {
         : [i % 2 ? "Design" : "Research"],
     identity: "resolved",
     directory: "listed",
+    // Public Geo profile facts: the first five joined in Season 1, the rest in Season 2.
+    geoProfile: {
+      version: 2,
+      checkedAt: at(0),
+      joinedAt: i < 5 ? `2026-02-0${i + 1}T00:00:00.000Z` : `2026-09-0${i}T00:00:00.000Z`,
+      links: [
+        { platform: "x", label: "X", url: `https://x.com/fixture${i}` },
+        ...(i % 2
+          ? []
+          : [{ platform: "github", label: "GitHub", url: `https://github.com/fixture${i}` }]),
+        ...(i === 0 ? [{ platform: "website", label: "Website", url: "https://example.org/" }] : []),
+      ],
+      ...(i === 0
+        ? { location: { name: "Lahore", lat: 31.558, lng: 74.35071, source: "geo" as const, relation: "lives-in" as const } }
+        : i === 1
+          ? { location: { name: "United States", lat: 37.1, lng: -95.7, source: "country-lookup" as const, relation: "country" as const } }
+          : {}),
+      organizations: i === 0 ? ["Geo"] : [],
+      roles: i === 0 ? ["Researcher"] : [],
+      skills: [],
+      education: i === 0 ? ["Purdue University"] : [],
+      ...(i === 0 ? { geoTeam: true } : {}),
+    },
     profileContext: {
       source: "Original Atlas",
       topic: "Knowledge",
@@ -163,12 +186,16 @@ ages.forEach((dates, i) =>
       occurredAt: at(age),
       title:
         i === 0 && j === 7
-          ? "Recorded a community debate"
+          ? "Maya Chen vs. Sam Ortiz on Open data should stay free"
           : [
               "Updated research sources",
               "Voted on a community proposal",
               "Published new knowledge relationships",
             ][j % 3],
+      // A debate contribution is participation, with the stance Geo recorded.
+      ...(i === 0 && j === 7
+        ? { stance: "supported", target: "Open data should stay free" }
+        : {}),
       attribution: "source",
     } as Activity),
   ),
@@ -225,6 +252,48 @@ async function setup(page: Page, source = snapshot) {
         body: JSON.stringify(body),
       });
     if (path === "/world") return json(source);
+    // Live per-person detail from Geo, answered by the fixture for person-0 only.
+    if (/^\/curators\/[^/]+\/geo$/.test(path)) {
+      if (!path.includes("person-0"))
+        return json({ error: "Could not read this profile from Geo." }, 502);
+      return json({
+        fetchedAt: at(0),
+        accountId: "account-0",
+        profileId: "profile-0",
+        counts: { proposals: 12, positionVotes: 30, votes: 40, edits: 200, debates: 1, posts: 2 },
+        experience: [
+          {
+            organization: "Geo",
+            organizationId: "org-geo",
+            details: {},
+            roles: [
+              {
+                title: "Head of Product",
+                details: { "start date": "2026-07-01Z", "employment type": "Full-time" },
+                description: "Leads product work.",
+              },
+            ],
+          },
+        ],
+        education: [
+          {
+            school: "Purdue University",
+            schoolId: "school-purdue",
+            details: {},
+            degrees: [{ title: "Bachelor of Science", details: { "start date": "2014-08-01Z", "end date": "2018-12-01Z" } }],
+          },
+        ],
+        positions: [
+          { claimId: "claim-1", claim: "Open data should stay free", stance: "agrees", at: at(2), spaceId: "space-0" },
+        ],
+        positionsComplete: true,
+        proposals: [
+          { id: "proposal-open", name: "Expand the scientific research collection", spaceId: "space-0", version: 2, createdAt: at(4), executedAt: null },
+        ],
+        posts: [{ id: "post-1", name: "My first post", createdAt: at(30), spaceId: "account-0" }],
+        unavailable: [],
+      });
+    }
     if (path.endsWith("/content")) {
       const next = new URL(route.request().url()).searchParams.has("cursor");
       if (next && !failedNextPage) {
@@ -263,6 +332,26 @@ async function setup(page: Page, source = snapshot) {
       });
     }
     if (path === "/health") return json({ database: "ready" });
+    // Page-view beacons are accepted; the editors' report is a fixture.
+    if (path === "/visits" && route.request().method() === "POST")
+      return route.fulfill({ status: 204 });
+    if (path === "/visits")
+      return json({
+        days: 30,
+        from: at(29).slice(0, 10),
+        to: at(0).slice(0, 10),
+        pages: [
+          { page: "activity", views: 42, visitors: 17 },
+          { page: "curator", views: 30, visitors: 12 },
+          { page: "landing", views: 21, visitors: 15 },
+        ],
+        daily: Array.from({ length: 30 }, (_, i) => ({
+          day: at(29 - i).slice(0, 10),
+          views: (i * 7) % 11,
+          visitors: (i * 3) % 5,
+        })),
+        totals: { views: 93, visitors: 44 },
+      });
     if (path === "/session")
       return json(
         editor
@@ -335,36 +424,27 @@ async function tab(page: Page, name: string) {
     .getByRole("button", { name, exact: true })
     .click();
 }
-async function checkProfileActivity(page: Page) {
+/** Profile sections are tabs on the profile page; a count badge can follow
+ * the label directly ("Debates1"), so the name must only end the word. */
+async function profileTab(page: Page, name: string) {
   await page
-    .getByRole("button", { name: "Evidence list", exact: true })
+    .locator(".profile-tab-list button")
+    .filter({ hasText: new RegExp(`^${name}(?![A-Za-z])`) })
     .click();
-  const canvas = page.locator(".activity-workbench .canvas-area");
+}
+async function checkProfileActivity(page: Page) {
+  await profileTab(page, "Activity");
+  const canvas = page.locator(".profile-workbench .profile-scroll");
   await canvas.evaluate((e) => {
     e.scrollTop = 0;
   });
-  const bar = (await page.locator(".canvas-topbar").boundingBox())!;
+  const tabs = (await page.locator(".profile-tabs").boundingBox())!;
   const feed = (await page.locator(".activity-list").boundingBox())!;
   const footer = (await page.locator(".scope-message").boundingBox())!;
-  expect(feed.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+  expect(feed.y).toBeGreaterThanOrEqual(tabs.y + tabs.height - 1);
   expect(footer.y).toBeGreaterThanOrEqual(feed.y + feed.height - 1);
-  const surfaces = await canvas.evaluate((e) => {
-    const colors = [".canvas-topbar", ".activity-list", ".scope-message"].map(
-      (selector) =>
-        getComputedStyle(e.querySelector(selector)!).backgroundColor,
-    );
-    return {
-      background: getComputedStyle(e).backgroundColor,
-      toolbar: colors[0],
-      list: colors[1],
-      footer: colors[2],
-    };
-  });
-  expect(surfaces.toolbar).toBe(surfaces.background);
-  for (const color of [surfaces.list, surfaces.footer])
-    expect([surfaces.background, "rgba(0, 0, 0, 0)"]).toContain(color);
   // Keyboard focus can reach the last visible record; it is contained by the
-  // scrollable canvas instead of spilling out of an absolutely positioned box.
+  // scrollable page instead of spilling out of an absolutely positioned box.
   await page.locator(".activity-list .reader-event").last().focus();
   await expect(
     page.locator(".activity-list .reader-event").last(),
@@ -390,7 +470,30 @@ try {
       .locator("option")
       .filter({ hasText: "Web Knowledge" }),
   ).toHaveCount(0);
+  // The four figure cards stay behind a small plus; the mix and the closer
+  // look are the default view.
+  await expect(page.locator(".insight-metrics")).toHaveCount(0);
+  await expect(page.locator(".contribution-mix")).toBeVisible();
+  await expect(page.locator(".closer-look")).toBeVisible();
   await capture(page, "activity-desktop");
+  await page
+    .getByRole("button", { name: "Show contribution figures", exact: true })
+    .click();
+  await expect(page.locator(".insight-metrics .insight-metric")).toHaveCount(4);
+  await capture(page, "activity-figures-open");
+  await page
+    .getByRole("button", { name: "Hide contribution figures", exact: true })
+    .click();
+  await expect(page.locator(".insight-metrics")).toHaveCount(0);
+  // Achievements are a lens on the stream, not a section of their own.
+  await expect(
+    page.getByRole("navigation", { name: "Activity insights" }),
+  ).not.toContainText("Milestones");
+  await page.getByRole("button", { name: "Achievements", exact: true }).click();
+  await expect(page.locator(".milestone-feed article").first()).toBeVisible();
+  await capture(page, "activity-achievements");
+  await page.getByRole("button", { name: "Contributions", exact: true }).click();
+  await expect(page.locator(".insight-sources > article").first()).toBeVisible();
   await page
     .getByLabel("Analytics person", { exact: true })
     .selectOption("person-0");
@@ -404,7 +507,7 @@ try {
     .click();
   await expect(
     page.getByRole("complementary", { name: "Source record reader" }),
-  ).toContainText("Recorded an edit to a Geo debate");
+  ).toContainText("Took part in a Geo debate, supporting the claim");
   await page.keyboard.press("Escape");
   await page
     .getByLabel("Analytics person", { exact: true })
@@ -439,8 +542,10 @@ try {
   await expect(
     page.getByRole("button", { name: "Retention", exact: true }),
   ).toHaveCount(0);
-  await tab(page, "Milestones");
-  await expect(page.locator(".milestone-feed")).toBeVisible();
+  await expect(page.locator(".engagement")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Show more stats", exact: true }),
+  ).toHaveCount(0);
   await tab(page, "Governance");
   await expect(
     page.getByRole("link", { name: "Open proposal" }).first(),
@@ -452,8 +557,23 @@ try {
   await page.getByLabel("Governance proposal state").selectOption("Executed");
   await expect(page.locator(".governance-register > article")).toHaveCount(1);
   await page.getByLabel("Governance proposal state").selectOption("all");
-  await tab(page, "Space health");
+  await expect(
+    page.getByRole("navigation", { name: "Activity insights" }),
+  ).not.toContainText("Space health");
+  // Space health lives on the Spaces page; the old #health link lands there.
+  await page.goto(`${base}/#health`);
+  await expect(page.locator(".space-health .insight-table tbody tr")).toHaveCount(3);
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }).locator(".active"),
+  ).toHaveText(/Spaces/);
   await capture(page, "health-desktop");
+  await page.locator(".space-health .space-health-name").first().click();
+  await expect(page.getByRole("dialog", { name: "Space record" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Directory", exact: true }).click();
+  await expect(page.locator(".space-card").first()).toBeVisible();
+  await page.goto(`${base}/#activity`);
+  await expect(page.locator(".intelligence-workspace")).toBeVisible();
   await page.getByLabel("Analytics space").selectOption("space-1");
   await page
     .getByLabel("Analytics person", { exact: true })
@@ -474,21 +594,74 @@ try {
   expect((await download).suggestedFilename()).toMatch(/\.csv$/);
   await page
     .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name: "People", exact: true })
+    .getByRole("button", { name: "Season 1 curators", exact: true })
     .click();
-  await expect(page.getByLabel("Filter curator activity")).toHaveValue(
-    "observed",
-  );
+  // One Activity filter replaces the status and tag pair; skill, linked
+  // profile and identity filters are gone.
+  await expect(page.getByLabel("Filter by activity")).toHaveValue("");
   await expect(page.getByLabel("Sort curators")).toHaveValue("recent");
-  await expect(page.getByLabel("Filter by activity tag")).toBeVisible();
+  await expect(page.getByLabel("Contribution type")).toBeVisible();
+  await expect(page.getByLabel("Community role")).toBeVisible();
+  await expect(page.getByLabel("Geo team")).toBeVisible();
+  await expect(page.getByLabel("Filter curator activity")).toHaveCount(0);
+  await expect(page.getByLabel("Filter by activity tag")).toHaveCount(0);
+  await expect(page.getByLabel("Profile skill")).toHaveCount(0);
+  await expect(page.getByLabel("Linked profile")).toHaveCount(0);
+  await expect(page.getByLabel("Classification")).toHaveCount(0);
   await expect(page.locator(".community-pulse")).toHaveCount(0);
+  await expect(page.locator(".insight-metrics")).toHaveCount(0);
+  // Debaters and Geo's team list are observed roles, filterable by anyone.
+  await page.getByLabel("Community role").selectOption("debater");
+  await expect(page.locator(".person-card")).toHaveCount(1);
+  await expect(page.locator(".person-card .profile-facts")).toContainText("Debater");
+  await page.getByLabel("Community role").selectOption("");
+  await page.getByLabel("Geo team").selectOption("geo");
+  await expect(page.locator(".person-card")).toHaveCount(1);
+  await page.getByLabel("Geo team").selectOption("");
+  // Season 1 holds one person whose last contribution is older than 90 days.
+  await page.getByLabel("Filter by activity").selectOption("status:inactive");
+  await expect(page.locator(".person-card")).toHaveCount(1);
+  await expect(page.locator(".person-card .auto-status")).toHaveText("Inactive");
+  await page.getByLabel("Filter by activity").selectOption("");
   await page.getByLabel("Sort curators").selectOption("followers:x:desc");
-  await expect(page.locator(".follower-counts").first()).toContainText(
-    "GitHub",
-  );
-  await expect(page.locator(".follower-counts").first()).toContainText(
+  // Cards list only the links a person actually has, with imported counts:
+  // the Season 1 person with the most X followers has 2,000.
+  await expect(page.locator(".person-links").first()).toContainText("GitHub");
+  await expect(page.locator(".person-links").first()).toContainText("2K");
+  await expect(page.locator(".person-links").first()).not.toContainText(
     "LinkedIn",
   );
+  await expect(page.locator(".follower-counts")).toHaveCount(0);
+  await expect(page.locator(".person-card .profile-facts").first()).toContainText(
+    "Joined",
+  );
+  // Season 2 holds the three people whose Geo profile was created after 15
+  // August, plus Maya Chen, who is a space editor and on Geo's team list and
+  // so belongs to both season pages.
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Season 2 curators", exact: true })
+    .click();
+  await expect(page.locator(".people-caption b")).toHaveText("4");
+  await expect(
+    page.locator(".person-heading strong").filter({ hasText: "Maya Chen" }),
+  ).toHaveCount(1);
+  await page.getByLabel("Community role").selectOption("s2");
+  await expect(page.locator(".people-caption b")).toHaveText("3");
+  await page.getByLabel("Community role").selectOption("");
+  await capture(page, "season-2");
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Map", exact: true })
+    .click();
+  await expect(page.locator(".globe-people ol li")).toHaveCount(2);
+  await expect(page.locator(".globe-frame canvas")).toBeVisible();
+  await capture(page, "map-desktop");
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Season 1 curators", exact: true })
+    .click();
+  await page.getByLabel("Sort curators").selectOption("followers:x:desc");
   const descendingFirst = await page
     .locator(".person-heading strong")
     .first()
@@ -498,8 +671,8 @@ try {
     await page.locator(".person-heading strong").first().innerText(),
   ).not.toBe(descendingFirst);
   await page
-    .getByLabel("Filter by activity tag")
-    .selectOption("active-injection");
+    .getByLabel("Filter by activity")
+    .selectOption("tag:active-injection");
   await expect(page.locator(".person-card")).toHaveCount(1);
   await expect(page.locator(".activity-summary .auto-status")).toHaveCount(1);
   await expect(
@@ -527,8 +700,8 @@ try {
     }),
   ).toBeFocused();
   await page
-    .getByLabel("Filter by activity tag")
-    .selectOption("active-community-calls");
+    .getByLabel("Filter by activity")
+    .selectOption("tag:active-community-calls");
   await expect(page.locator(".person-card")).toHaveCount(1);
   await expect(
     page
@@ -558,7 +731,7 @@ try {
   ).toHaveAttribute("href", /\/attendees\/space-0\/call-series-0\/\d+$/);
   await capture(page, "community-call-evidence");
   await page.keyboard.press("Escape");
-  await page.getByLabel("Filter by activity tag").selectOption("");
+  await page.getByLabel("Filter by activity").selectOption("");
   await capture(page, "people-desktop");
   await page.getByRole("button", { name: "Curator list", exact: true }).click();
   await capture(page, "people-list-desktop");
@@ -584,9 +757,8 @@ try {
   await expect(proposalDialog.locator(".change-before")).toContainText(
     "Original sources",
   );
-  await proposalDialog
-    .getByRole("button", { name: /Load more changes/ })
-    .click();
+  // The next page loads by itself as the short list fits the dialog; the
+  // fixture fails that first cursor request once, and Retry recovers.
   await expect(proposalDialog.getByRole("alert")).toContainText(
     "temporarily unavailable",
   );
@@ -599,7 +771,7 @@ try {
   await page.keyboard.press("Escape");
 
   await page.goto(`${base}/#curator/person-0`);
-  await expect(page.locator(".case-heading h2")).toHaveText("Maya Chen");
+  await expect(page.locator(".profile-title h2")).toHaveText("Maya Chen");
   await expect(page.getByText("Shared spaces", { exact: true })).toHaveCount(0);
   await capture(page, "profile-overview");
   const rhythmColors = await page.evaluate(() => ({
@@ -632,15 +804,38 @@ try {
       (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05),
     ).toBeGreaterThanOrEqual(4.5);
   }
-  await page
-    .getByRole("button", { name: "Curator milestones", exact: true })
-    .click();
+  // The hero and Overview use the live Geo record; Debates lists participation.
+  await expect(page.locator(".profile-headline").first()).toContainText(
+    "Head of Product",
+  );
+  await expect(page.locator(".profile-timeline").first()).toContainText(
+    "Jul 2026 – Present",
+  );
+  await expect(
+    page.locator(".profile-tab-list button").filter({ hasText: /^Debates/ }),
+  ).toContainText("1");
+  await profileTab(page, "Debates");
+  await expect(page.locator(".debate-card")).toHaveCount(1);
+  await expect(page.locator(".debate-card")).toContainText("Supported");
+  await profileTab(page, "Positions");
+  await expect(page.locator(".position-row")).toContainText(
+    "Open data should stay free",
+  );
+  await capture(page, "profile-positions");
+  // Profile figures stay behind the plus; the hint still states them.
+  await expect(page.locator(".profile-stats")).toHaveCount(0);
+  await expect(page.locator(".profile-strip .reveal-hint")).toContainText("debate");
+  await page.getByRole("button", { name: "Show figures", exact: true }).click();
+  await expect(page.locator(".profile-stats button")).toHaveCount(4);
+  await page.getByRole("button", { name: "Hide figures", exact: true }).click();
+  await profileTab(page, "Achievements");
   await expect(page.locator(".curator-milestones")).toContainText(
     "Three contribution days",
   );
   await expect(page.locator(".community-network")).toHaveCount(0);
-  await capture(page, "profile-milestones");
-  const toolbar = (await page.locator(".canvas-topbar").boundingBox())!;
+  await expect(page.locator(".curator-context")).toHaveCount(0);
+  await capture(page, "profile-achievements");
+  const toolbar = (await page.locator(".profile-tabs").boundingBox())!;
   const milestones = (await page.locator(".curator-milestones").boundingBox())!;
   expect(milestones.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height - 1);
   await checkProfileActivity(page);
@@ -657,9 +852,27 @@ try {
   await expect(
     page.locator(".queue-list").getByText("Web Knowledge", { exact: true }),
   ).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Curator milestones", exact: true })
-    .click();
+  // Quick assessment in the hero saves on each change, without a dialog.
+  const quick = page.locator(".profile-review .quick-assessment");
+  await expect(quick.locator(".auto-status")).toHaveText("Active");
+  await quick.getByRole("button", { name: "Rate 3 out of 5 stars" }).click();
+  await expect(quick.locator(".quick-state")).toContainText("Saved");
+  expect(reviews.get("person-0")?.rating).toBe(3);
+  expect(reviews.get("person-0")?.tier).toBe("silver");
+  await quick
+    .getByLabel("Classification for Maya Chen")
+    .selectOption("dormant");
+  await expect(quick.locator(".quick-state")).toContainText("Saved");
+  expect(reviews.get("person-0")?.status).toBe("dormant");
+  expect(reviews.get("person-0")?.revision).toBe(2);
+  await quick
+    .getByLabel("Geo team role for Maya Chen")
+    .selectOption("content-editors");
+  await expect(page.locator(".profile-review .review-badges")).toContainText(
+    "Content Editor",
+  );
+  await capture(page, "profile-quick-assessment");
+  await profileTab(page, "Achievements");
   await page.locator(".curator-milestones button").first().click();
   await page
     .getByRole("button", { name: "Save to review", exact: true })
@@ -672,9 +885,19 @@ try {
   await assessment
     .getByLabel("Your assessment")
     .fill("Investigate the recent contribution pattern with the space team.");
+  // Only the four Geo roles are offered; seasons and debaters are observed.
+  await expect(
+    assessment.getByLabel("Geo team", { exact: true }).locator("option"),
+  ).toHaveCount(5);
+  await expect(
+    assessment.getByLabel("Classification", { exact: true }).locator("option"),
+  ).toHaveCount(4);
+  await expect(
+    assessment.getByLabel("Classification", { exact: true }),
+  ).not.toContainText("Sybil");
   await assessment
-    .getByLabel("Team", { exact: true })
-    .selectOption("s1-curator");
+    .getByLabel("Geo team", { exact: true })
+    .selectOption("core-devs");
   await assessment
     .getByRole("button", { name: "Rate 4 out of 5 stars" })
     .click();
@@ -708,10 +931,51 @@ try {
     .getByRole("button", { name: "Write assessment", exact: true })
     .click();
   await expect(assessment.getByLabel("Review owner")).toHaveValue("Space team");
-  await assessment.getByLabel("Team", { exact: true }).selectOption("debater");
+  await assessment
+    .getByLabel("Geo team", { exact: true })
+    .selectOption("core-team");
   await assessment.getByRole("button", { name: "Keep for follow-up" }).click();
+  const savedDialog = page.getByRole("dialog", { name: "Saved assessment" });
+  await expect(savedDialog).toBeVisible();
   await page.keyboard.press("Escape");
-  expect(reviews.get("person-0")?.internalRole).toBe("debater");
+  await expect(savedDialog).toHaveCount(0);
+  expect(reviews.get("person-0")?.internalRole).toBe("core-team");
+  // Team assessments: one quick-assessment row per person, no metric cards.
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Team assessments", exact: true })
+    .click();
+  await expect(page.locator(".review-summary")).toHaveCount(0);
+  await expect(page.locator(".review-directory .review-row")).toHaveCount(8);
+  await expect(
+    page.locator(".review-directory .review-row .quick-assessment"),
+  ).toHaveCount(8);
+  const row = page
+    .locator(".review-directory .review-row")
+    .filter({ hasText: "Alex Rivera" });
+  await row.getByRole("button", { name: "Rate 5 out of 5 stars" }).click();
+  await expect(row.locator(".quick-state")).toContainText("Saved");
+  expect(reviews.get("person-1")?.tier).toBe("platinum");
+  await page.getByRole("combobox", { name: "Filter reviews" }).selectOption("dormant");
+  await expect(page.locator(".review-directory .review-row")).toHaveCount(1);
+  await page.getByRole("combobox", { name: "Filter reviews" }).selectOption("all");
+  await capture(page, "team-assessments");
+  // What changed hides engagement and visit statistics behind "More stats".
+  await page.goto(`${base}/#changes`);
+  await expect(page.locator(".engagement")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Show more stats", exact: true })
+    .click();
+  await expect(page.locator(".engagement-tile").first()).toBeVisible();
+  await expect(page.locator(".visit-table tbody tr")).toHaveCount(3);
+  await expect(page.locator(".visit-totals")).toContainText("93");
+  await capture(page, "changes-more-stats");
+  await page
+    .getByRole("button", { name: "Hide more stats", exact: true })
+    .click();
+  await expect(page.locator(".engagement")).toHaveCount(0);
+  await page.goto(`${base}/#curator/person-0`);
+  await expect(page.locator(".profile-title h2")).toHaveText("Maya Chen");
   editor = false;
   await page.reload();
   await expect(
@@ -728,17 +992,20 @@ try {
     await mobile.goto(`${base}/#activity`);
     await expect(mobile.locator(".intelligence-workspace")).toBeVisible();
     await capture(mobile, `activity-mobile-${width}`);
-    for (const label of ["What changed?", "Governance", "Space health"]) {
+    for (const label of ["What changed?", "Governance"]) {
       await tab(mobile, label);
       await fits(mobile);
     }
+    await capture(mobile, `governance-mobile-${width}`);
+    await mobile.goto(`${base}/#health`);
+    await expect(mobile.locator(".space-health")).toBeVisible();
     await capture(mobile, `health-mobile-${width}`);
     await mobile.goto(`${base}/#curators`);
-    await expect(mobile.getByLabel("Filter by activity tag")).toBeVisible();
+    await expect(mobile.getByLabel("Filter by activity")).toBeVisible();
     await capture(mobile, `people-mobile-${width}`);
     await mobile
-      .getByLabel("Filter by activity tag")
-      .selectOption("active-community-calls");
+      .getByLabel("Filter by activity")
+      .selectOption("tag:active-community-calls");
     await mobile
       .getByRole("button", {
         name: "Explain activity for Maya Chen",
@@ -750,7 +1017,7 @@ try {
     ).toContainText("Science weekly community call");
     await capture(mobile, `community-call-evidence-mobile-${width}`);
     await mobile.keyboard.press("Escape");
-    await mobile.getByLabel("Filter by activity tag").selectOption("");
+    await mobile.getByLabel("Filter by activity").selectOption("");
     await mobile
       .getByRole("button", { name: "Curator list", exact: true })
       .click();
@@ -767,11 +1034,9 @@ try {
     await capture(mobile, `proposal-data-mobile-${width}`);
     await mobile.keyboard.press("Escape");
     await mobile.goto(`${base}/#curator/person-0`);
-    await mobile
-      .getByRole("button", { name: "Curator milestones", exact: true })
-      .click();
-    await capture(mobile, `milestones-mobile-${width}`);
-    const bar = (await mobile.locator(".canvas-topbar").boundingBox())!;
+    await profileTab(mobile, "Achievements");
+    await capture(mobile, `achievements-mobile-${width}`);
+    const bar = (await mobile.locator(".profile-tabs").boundingBox())!;
     const timeline = (await mobile
       .locator(".curator-milestones")
       .boundingBox())!;
@@ -783,6 +1048,31 @@ try {
     ).toHaveCount(0);
     await mobile.close();
   }
+  // Landing page: no figure cards, the workspace section first, and the
+  // technical overview at the bottom.
+  const landing = await browser.newPage({
+    viewport: { width: 1600, height: 1000 },
+  });
+  await setup(landing);
+  await landing.goto(`${base}/`);
+  await expect(landing.locator(".landing-hero")).toBeVisible();
+  await expect(landing.locator(".landing-figures")).toHaveCount(0);
+  await expect(landing.locator(".mock-metrics")).toHaveCount(0);
+  await expect(landing.locator("#features-title")).toContainText(
+    "From a single edit",
+  );
+  await expect(landing.locator("#how-title")).toBeVisible();
+  await expect(landing.locator(".how-pipeline li")).toHaveCount(5);
+  await expect(landing.locator(".how-stage.is-graph")).toContainText("Neo4j");
+  await expect(landing.locator(".feature-card")).toHaveCount(6);
+  await expect(landing.locator(".landing-features")).not.toContainText(
+    "Milestones",
+  );
+  await landing.evaluate(() =>
+    document.getElementById("how-it-works")?.scrollIntoView(),
+  );
+  await capture(landing, "landing-desktop");
+  await landing.close();
   try {
     const real = JSON.parse(
       await readFile(resolve("data/runtime/snapshot.json"), "utf8"),

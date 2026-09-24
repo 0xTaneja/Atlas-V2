@@ -11,9 +11,11 @@ import {
 import { Avatar, api, date, download } from "./DataViews";
 import TraceDialog from "./TraceDialog";
 import {
-  INTERNAL_ROLES,
+  CLASSIFICATIONS,
+  GEO_TEAM_ROLES,
+  normalizeRole,
+  normalizeStatus,
   STATUS,
-  TIERS,
   tierForRating,
   type Annotation,
   type Curator,
@@ -77,9 +79,9 @@ export function Assessment({
       revision,
     } = draft;
     const fields = {
-      status,
+      status: normalizeStatus(status),
       tier: tierForRating(rating),
-      internalRole,
+      internalRole: normalizeRole(internalRole),
       rating,
       notes,
       riskState,
@@ -239,7 +241,7 @@ export function Assessment({
               Classification
               <select
                 aria-label="Classification"
-                value={draft.status}
+                value={normalizeStatus(draft.status)}
                 onChange={(e) =>
                   onChange({
                     ...draft,
@@ -248,12 +250,16 @@ export function Assessment({
                   })
                 }
               >
-                {Object.entries(STATUS).map(([v, s]) => (
+                {CLASSIFICATIONS.map((v) => (
                   <option key={v} value={v}>
-                    {s.label}
+                    {STATUS[v].label}
                   </option>
                 ))}
               </select>
+              <small>
+                Active or inactive is observed automatically and shown beside
+                the profile; it is not a classification.
+              </small>
             </label>
             <div className="field review-rating-field">
               <span>Curator rating & tier</span>
@@ -272,10 +278,10 @@ export function Assessment({
               )}
             </div>
             <label className="field">
-              Team
+              Geo team
               <select
-                aria-label="Team"
-                value={draft.internalRole}
+                aria-label="Geo team"
+                value={normalizeRole(draft.internalRole)}
                 onChange={(e) =>
                   change(
                     "internalRole",
@@ -283,13 +289,16 @@ export function Assessment({
                   )
                 }
               >
-                <option value="">None</option>
-                {Object.entries(INTERNAL_ROLES).map(([v, r]) => (
+                <option value="">Not on the Geo team</option>
+                {Object.entries(GEO_TEAM_ROLES).map(([v, r]) => (
                   <option key={v} value={v}>
                     {r.label}
                   </option>
                 ))}
               </select>
+              <small>
+                Season and debater roles are observed from Geo, not assigned.
+              </small>
             </label>
             <details className="review-workflow" open={!!review.workflow}>
               <summary>Follow-up ownership & timing</summary>
@@ -487,8 +496,12 @@ export function CompletedReview({
           <span className="eyebrow">Atlas · Private team assessment</span>
           <h3>{curator.name}</h3>
           <div className="review-status">
-            <i style={{ background: STATUS[annotation.status].color }} />
-            {STATUS[annotation.status].label}
+            <i
+              style={{
+                background: STATUS[normalizeStatus(annotation.status)].color,
+              }}
+            />
+            {STATUS[normalizeStatus(annotation.status)].label}
             {annotation.tier && <span> · {annotation.tier}</span>}
           </div>
           <p>{annotation.notes || "No written assessment."}</p>

@@ -306,6 +306,15 @@
   color: #735237;
   background: #f0e4d3;
 }
+/* Paused, not unknown: the snapshot is too old to judge anyone. */
+.product-workspace .auto-status.is-stale {
+  color: var(--muted);
+  background: var(--subtle);
+  border-color: var(--line);
+}
+.product-workspace .auto-status.is-stale > i {
+  background: var(--muted);
+}
 .product-workspace .person-open:hover strong {
   color: var(--accent);
 }
@@ -925,34 +934,6 @@
   border-color: #ebd9e0;
   color: #73374d;
 }
-.follower-counts {
-  margin: 12px 0 4px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
-  padding: 12px 0;
-  border-top: 1px solid var(--line);
-}
-.follower-counts > span {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.follower-counts small {
-  font-size: 11px;
-  color: var(--muted);
-}
-.follower-counts b {
-  font-size: 14px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-.follower-counts .follower-provenance {
-  grid-column: 1/-1;
-  margin-top: 4px;
-  font-size: 10px;
-}
 .activity-summary {
   min-width: 0;
 }
@@ -1041,10 +1022,6 @@
   padding: 12px 0;
   border-top: 1px solid var(--line);
   min-height: 86px;
-}
-.product-workspace .person-card > .follower-counts {
-  margin: 0;
-  padding: 12px 0;
 }
 .product-workspace .person-card > .person-activity {
   margin-top: 0;
@@ -1161,11 +1138,6 @@
   padding: 0;
   border: 0;
   min-height: 0;
-}
-.product-workspace .people-grid.is-list .follower-counts {
-  grid-area: followers;
-  border: 0;
-  padding: 0;
 }
 .product-workspace .people-grid.is-list .person-activity {
   grid-area: activity;

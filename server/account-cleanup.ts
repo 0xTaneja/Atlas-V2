@@ -32,8 +32,15 @@ const retainedByReview = (a?: Annotation) =>
       a.rating ||
       a.status === "active" ||
       a.status === "inactive" ||
+      a.status === "dormant" ||
       a.review?.state === "completed"),
   );
+/** Source accounts the team has identified as automated publishing, archived in
+ * every deployment without waiting for a private assessment to be transferred. */
+export const KNOWN_AUTOMATION: Record<string, string> = {
+  cc0bf85a27c217d75993bc785a15b198:
+    "Web Knowledge: automated content account, assessed by the team on 2026-09-20",
+};
 
 export interface CleanupDecision {
   curatorId: string;
@@ -200,6 +207,9 @@ export function cleanAccounts(
     } else if (a?.accountType === "automation") {
       state = "archived";
       add(c.id, "existing-automation-assessment");
+    } else if (c.accountIds.some((id) => id in KNOWN_AUTOMATION)) {
+      state = "archived";
+      add(c.id, "known-automation-account");
     } else if (has(nonPersonal)) {
       add(c.id, "non-personal-space-actor");
     } else if (

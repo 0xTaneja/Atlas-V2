@@ -60,10 +60,12 @@ import {
   type Snapshot,
   type Space,
 } from "../shared/model";
+import { normalizeStatus } from "../shared/model";
 import { geoSpaceUrl, geoProposalUrl } from "../shared/spaces";
 import TraceDialog from "./TraceDialog";
 import { api } from "./api";
 import InfiniteScroll from "./InfiniteScroll";
+import QuickAssessment from "./QuickAssessment";
 
 const date = (s: string | null) =>
   s
@@ -989,12 +991,23 @@ function ProposalDetail({
 function ReviewDirectory({
   snapshot,
   annotations,
+  activityIndex,
+  canEdit,
   onOpen,
+  onAssess,
+  onQuickSave,
+  onConflict,
   onImported,
 }: {
   snapshot: Snapshot;
   annotations: Annotation[];
+  /** All-history contributions by account, for the automatic status. */
+  activityIndex: Map<string, Activity[]>;
+  canEdit: boolean;
   onOpen: (id: string) => void;
+  onAssess: (id: string) => void;
+  onQuickSave: (a: Annotation) => void;
+  onConflict: (message: string) => void;
   onImported: () => void;
 }) {
   const [filter, setFilter] = useState("all");
@@ -1002,17 +1015,19 @@ function ReviewDirectory({
   const [limit, setLimit] = useState(60);
   const curatorsById = new Map(snapshot.curators.map((c) => [c.id, c]));
   const byId = new Map(annotations.map((a) => [a.curatorId, a]));
-  const all = snapshot.curators.map(
-    (c) => byId.get(c.id) ?? blankAnnotation(c.id),
-  );
+  const all = snapshot.curators
+    .filter((c) => c.directory !== "archived")
+    .map((c) => byId.get(c.id) ?? blankAnnotation(c.id));
   const rows = all
     .filter(
       (a) =>
         filter === "all" ||
         (filter === "conflicts" && a.conflicts.length) ||
         (filter === "risk" && a.riskState !== "none") ||
-        (filter === "inactive" && a.status === "inactive") ||
-        (filter === "new" && a.status === "new") ||
+        (filter === "dormant" && normalizeStatus(a.status) === "dormant") ||
+        (filter === "duplicate" &&
+          normalizeStatus(a.status) === "duplicate") ||
+        (filter === "new" && normalizeStatus(a.status) === "new") ||
         (filter === "follow-up" && a.review?.state === "follow-up") ||
         (filter === "due" &&
           a.review?.state !== "completed" &&
@@ -1031,23 +1046,15 @@ function ReviewDirectory({
           .includes(query.trim().toLowerCase())
       );
     })
-    .sort((a, b) => b.conflicts.length - a.conflicts.length);
+    .sort(
+      (a, b) =>
+        b.conflicts.length - a.conflicts.length ||
+        (curatorsById.get(a.curatorId)?.name ?? "").localeCompare(
+          curatorsById.get(b.curatorId)?.name ?? "",
+        ),
+    );
   return (
-    <div className="workspace-body">
-      <div className="review-summary">
-        <div>
-          <b>{annotations.length}</b>
-          <span>Preserved assessments</span>
-        </div>
-        <div>
-          <b>{annotations.filter((a) => a.conflicts.length).length}</b>
-          <span>Mappings to review</span>
-        </div>
-        <div>
-          <b>{annotations.filter((a) => a.riskState !== "none").length}</b>
-          <span>Risk assessments</span>
-        </div>
-      </div>
+    <div className="workspace-body review-directory">
       <div className="table-toolbar">
         <label className="field-search">
           <Search size={17} />
@@ -1073,10 +1080,11 @@ function ReviewDirectory({
           <option value="follow-up">Saved for follow-up</option>
           <option value="due">Overdue reviews</option>
           <option value="urgent">Urgent reviews</option>
-          <option value="new">Unreviewed classifications</option>
+          <option value="new">Unreviewed</option>
+          <option value="dormant">Marked dormant</option>
+          <option value="duplicate">Marked duplicate or test</option>
           <option value="conflicts">Migration conflicts</option>
           <option value="risk">Risk assessments</option>
-          <option value="inactive">Marked inactive</option>
         </select>
         <a className="secondary" href="/api/reports/classifications">
           <ArrowDownToLine size={16} />
@@ -1092,60 +1100,70 @@ function ReviewDirectory({
         <ReviewImport onImported={onImported} />
       </div>
       <p className="muted">
-        Manual assessments are separate from observed activity. Select a curator
-        to open their trace and write an assessment.
+        Quick assessment: the observed status, then classification, stars and
+        Geo team role, saved as you change them. Open a profile for notes,
+        sources and follow-up. {annotations.length.toLocaleString()} saved
+        assessments · {annotations.filter((a) => a.conflicts.length).length}{" "}
+        migration questions · {annotations.filter((a) => a.riskState !== "none").length}{" "}
+        risk assessments.
       </p>
       <p className="data-note">
-        {rows.length.toLocaleString()} matching assessments.
+        {rows.length.toLocaleString()} matching records.
       </p>
-      {rows.slice(0, limit).map((a) => {
-        const c = curatorsById.get(a.curatorId);
-        if (!c) return null;
-        return (
-          <button
-            className="review-row"
-            key={a.curatorId}
-            onClick={() => onOpen(a.curatorId)}
-          >
-            <Avatar curator={c} />
-            <span>
-              <b>{c.name}</b>
-              <small>
-                {a.conflicts.length
-                  ? a.conflicts[0]
-                  : a.updatedAt
-                    ? `Reviewed ${date(a.updatedAt)}`
-                    : a.provenance.length
-                      ? "Preserved workspace assessment"
-                      : "Not yet classified"}
-              </small>
-            </span>
-            <span
-              className="pill"
-              style={{ borderColor: STATUS[a.status].color }}
-            >
-              {STATUS[a.status].label}
-            </span>
-            {displayedTier(a) && (
-              <span className="tier-badge">
-                {displayedTier(a)} · {a.rating}★
-              </span>
-            )}
-            {a.review?.workflow && (
-              <span className="review-owner-context">
-                {a.review.workflow.owner || "Unassigned"}
-                <small>
-                  {a.review.workflow.priority}
-                  {a.review.workflow.dueAt
-                    ? ` · due ${date(a.review.workflow.dueAt)}`
-                    : ""}
-                </small>
-              </span>
-            )}
-            <ArrowUpRight size={17} />
-          </button>
-        );
-      })}
+      <div className="review-rows">
+        {rows.slice(0, limit).map((a) => {
+          const c = curatorsById.get(a.curatorId);
+          if (!c) return null;
+          return (
+            <article className="review-row" key={a.curatorId}>
+              <button className="review-person" onClick={() => onOpen(c.id)}>
+                <Avatar curator={c} />
+                <span>
+                  <b>{c.name}</b>
+                  <small>
+                    {a.conflicts.length
+                      ? a.conflicts[0]
+                      : a.updatedAt
+                        ? `Reviewed ${date(a.updatedAt)}`
+                        : a.provenance.length
+                          ? "Preserved workspace assessment"
+                          : "Not yet classified"}
+                  </small>
+                </span>
+              </button>
+              <QuickAssessment
+                curator={c}
+                annotation={a}
+                snapshot={snapshot}
+                events={c.accountIds.flatMap((id) => activityIndex.get(id) ?? [])}
+                canEdit={canEdit}
+                compact
+                onSaved={onQuickSave}
+                onConflict={onConflict}
+                onOpen={() => onAssess(c.id)}
+              />
+              {a.review?.workflow && (
+                <span className="review-owner-context">
+                  {a.review.workflow.owner || "Unassigned"}
+                  <small>
+                    {a.review.workflow.priority}
+                    {a.review.workflow.dueAt
+                      ? ` · due ${date(a.review.workflow.dueAt)}`
+                      : ""}
+                  </small>
+                </span>
+              )}
+              <button
+                className="icon-button"
+                aria-label={`Open ${c.name}`}
+                onClick={() => onOpen(c.id)}
+              >
+                <ArrowUpRight size={17} />
+              </button>
+            </article>
+          );
+        })}
+      </div>
       {!rows.length && (
         <Empty title="No assessments match">
           Try another curator or review filter.

@@ -13,7 +13,10 @@ import type {
   Proposal,
   Snapshot,
 } from "../shared/model";
-import { syncSemanticActivity } from "./semantic-activity";
+import { editKind, syncSemanticActivity } from "./semantic-activity";
+import { syncDebates } from "./debates";
+import { syncGeoProfiles } from "./geo-profiles";
+import { resolveVoteTargets, voteTitle } from "./votes";
 
 export async function graphql<T>(
   query: string,
@@ -405,27 +408,36 @@ export async function syncGeo(previous: Snapshot, links: IdentityLink[]) {
     });
   });
   await safe("Entity votes", async () => {
-    const q = `query AtlasEntityVotes($after: Cursor) { votesConnection(first: 100, after: $after, orderBy: CREATED_AT_DESC) { ${PAGE} nodes { id voterId objectId spaceId blockTimestamp voteKind } } }`;
+    const q = `query AtlasEntityVotes($after: Cursor) { votesConnection(first: 100, after: $after, orderBy: CREATED_AT_DESC) { ${PAGE} nodes { id voterId objectId spaceId blockTimestamp voteKind vote } } }`;
     const r = await paginate<any>(q, "votesConnection", {}, 3);
+    const known = new Map(next.activities.map((e) => [e.id, e]));
     next.activities = dedupe(
       [
         ...next.activities,
         ...r.nodes.flatMap((n) => {
           const at = timestamp(n.blockTimestamp);
-          return at
-            ? [
-                {
-                  id: `entity-vote:${n.id}`,
-                  accountId: n.voterId,
-                  spaceId: n.spaceId,
-                  kind: "entity-vote" as const,
-                  occurredAt: at,
-                  title: "Voted on a Geo entity",
-                  sourceId: n.objectId,
-                  attribution: "source" as const,
-                },
-              ]
-            : [];
+          if (!at) return [];
+          const vote =
+            Number.isInteger(n.voteKind) && Number.isInteger(n.vote)
+              ? { kind: Number(n.voteKind), value: Number(n.vote) }
+              : undefined;
+          const prior = known.get(`entity-vote:${n.id}`);
+          return [
+            {
+              ...prior,
+              id: `entity-vote:${n.id}`,
+              accountId: n.voterId,
+              spaceId: n.spaceId,
+              kind: "entity-vote" as const,
+              occurredAt: at,
+              title: prior?.target
+                ? voteTitle(vote, prior.target)
+                : voteTitle(vote),
+              sourceId: n.objectId,
+              ...(vote ? { vote } : {}),
+              attribution: "source" as const,
+            },
+          ];
         }),
       ],
       (e) => e.id,
@@ -433,9 +445,10 @@ export async function syncGeo(previous: Snapshot, links: IdentityLink[]) {
     next.coverage.push({
       source: "Entity votes",
       state: r.complete ? "complete" : "partial",
-      detail: `${r.nodes.length} source vote events observed. Ranking vote-kind semantics remain unclassified.`,
+      detail: `${r.nodes.length} source vote events observed. Positions (agree/disagree on claims) are identified by Geo's vote kind and value.`,
     });
   });
+  await safe("Vote targets", () => resolveVoteTargets(next));
   await safe("Published edits", async () => {
     const q = `query AtlasEdits($after: Cursor) { editVersionsConnection(first: 100, after: $after, orderBy: VERSION_KEY_DESC) { ${PAGE} nodes { editId createdById createdAt versionKey name } } }`;
     const r = await paginate<any>(q, "editVersionsConnection", {}, 3);
@@ -473,8 +486,10 @@ export async function syncGeo(previous: Snapshot, links: IdentityLink[]) {
   await safe("Debates, comments and rankings", () =>
     syncSemanticActivity(next),
   );
+  await safe("Debates", () => syncDebates(next));
   await safe("Proposal work types", () => enrichProposalWork(next));
   await safe("Community calls", () => syncCommunityCalls(next).then(() => {}));
+  await safe("Profile context", () => syncGeoProfiles(next));
   ensureActivityActors(next);
   const previousEvents = new Map(previous.activities.map((e) => [e.id, e]));
   for (const event of next.activities) {
@@ -491,11 +506,7 @@ export async function syncGeo(previous: Snapshot, links: IdentityLink[]) {
         event.observedKinds = [
           ...new Set([...known.observedKinds, ...(event.observedKinds ?? [])]),
         ];
-        event.kind = event.observedKinds.includes("debate")
-          ? "debate"
-          : event.observedKinds.length === 1
-            ? event.observedKinds[0]
-            : "edit";
+        event.kind = editKind(event.observedKinds);
         event.entityIds = [
           ...new Set([...(known.entityIds ?? []), ...(event.entityIds ?? [])]),
         ];

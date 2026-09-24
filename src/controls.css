@@ -1,0 +1,359 @@
+/* Controls added for the September 24 feedback: the small "+" that reveals
+ * figures, the one-line quick assessment, the stream lens, the Spaces tabs and
+ * the editors' visit statistics. Tokens come from refinement.css. */
+
+/* ── Reveal: a small plus in front of a label ─────────────────── */
+.reveal {
+  margin: 14px 0 6px;
+}
+.reveal-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 26px;
+}
+.reveal-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  transition:
+    border-color 0.16s,
+    color 0.16s,
+    transform 0.16s;
+}
+.reveal-toggle:hover,
+.reveal-label:hover + .reveal-toggle,
+.reveal.is-open .reveal-toggle {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.reveal-toggle:active {
+  transform: scale(0.94);
+}
+.reveal-label {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+.reveal-label:hover {
+  color: var(--accent);
+}
+.reveal-hint {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reveal-body {
+  animation: reveal-in 0.28s ease both;
+}
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.reveal .insight-metrics {
+  margin-top: 12px;
+}
+.reveal .engagement {
+  margin-top: 10px;
+}
+
+/* ── Quick assessment ─────────────────────────────────────────── */
+.quick-assessment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+.quick-assessment select {
+  min-height: 30px;
+  max-width: 190px;
+  padding: 4px 26px 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--ink);
+}
+.quick-assessment select:disabled {
+  opacity: 0.6;
+}
+.quick-assessment .rating-stars {
+  gap: 1px;
+}
+.quick-assessment .rating-stars button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #c9a227;
+}
+.quick-assessment .rating-stars button:disabled {
+  opacity: 0.55;
+}
+.quick-assessment .auto-status {
+  flex-shrink: 0;
+}
+.quick-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 52px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.quick-open {
+  font-size: 12px;
+}
+.quick-error {
+  flex-basis: 100%;
+  font-size: 11.5px;
+  color: #9a2f2f;
+}
+.quick-assessment.is-compact select {
+  max-width: 150px;
+  min-height: 28px;
+  font-size: 11.5px;
+}
+.product-workspace .person-review {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.product-workspace .person-review .review-badges {
+  margin: 0;
+}
+.product-workspace .profile-review {
+  align-items: start;
+}
+.product-workspace .profile-review h3 small {
+  margin-left: 8px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.product-workspace .profile-review .quick-assessment {
+  flex: 1 1 420px;
+}
+.profile-review-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* ── Team assessments: one row per person ─────────────────────── */
+.review-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.review-directory .review-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.review-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 1 260px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.review-person > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.review-person b {
+  font-size: 13.5px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-person small {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-person:hover b {
+  color: var(--accent);
+}
+.review-directory .review-row .quick-assessment {
+  flex: 1 1 460px;
+}
+.review-directory .review-row > .icon-button {
+  margin-left: auto;
+}
+
+/* ── Contribution stream lens ─────────────────────────────────── */
+.stream-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.lens-switch {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--canvas);
+}
+.lens-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.lens-switch button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+.lens-note {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 760px;
+}
+
+/* ── Spaces page tabs ─────────────────────────────────────────── */
+.spaces-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 4px;
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+.spaces-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 13px;
+  color: var(--muted);
+}
+.spaces-tabs button[aria-current="page"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.space-health {
+  padding-top: 10px;
+}
+
+/* ── Visit statistics (editors) ───────────────────────────────── */
+.visit-stats {
+  margin: 22px 0 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.visit-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.visit-controls select {
+  min-height: 34px;
+  padding: 6px 28px 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--ink);
+}
+.visit-totals b {
+  color: var(--ink);
+}
+.visit-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.visit-table th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+.visit-days {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 130px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.visit-days span {
+  flex: 1 1 0;
+  min-width: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+  opacity: 0.85;
+}
+.visit-days span[data-empty] {
+  background: var(--line);
+}
+@media (max-width: 800px) {
+  .visit-grid {
+    grid-template-columns: 1fr;
+  }
+  .review-directory .review-row .quick-assessment,
+  .product-workspace .profile-review .quick-assessment {
+    flex-basis: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal-body {
+    animation: none;
+  }
+}

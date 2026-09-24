@@ -10,18 +10,16 @@ import {
   ArrowDownToLine,
   ArrowRight,
   ArrowUpRight,
+  Award,
   Bookmark,
   CalendarDays,
-  Check,
   ChevronRight,
   Flag,
   GitPullRequest,
   Info,
-  Layers3,
+  List,
   Search,
   Sparkles,
-  TrendingUp,
-  Users,
   X,
 } from "lucide-react";
 import type { Activity, Curator, Snapshot } from "../shared/model";
@@ -38,8 +36,8 @@ import {
   proposalStatus,
   spaceHealth,
   snapshotTime,
-  DAY,
   type AnalyticsFilters,
+  type Milestone,
   type PersonActivity,
 } from "../shared/analytics";
 import {
@@ -53,19 +51,20 @@ import { Avatar, ago, date, download, eventIcon } from "./DataViews";
 import { DirectoryPulse } from "./ContributionStory";
 import TraceDialog from "./TraceDialog";
 import EngagementStats from "./EngagementStats";
+import VisitStats from "./VisitStats";
 import AnimatedNumber from "./AnimatedNumber";
 import InfiniteScroll from "./InfiniteScroll";
+import Reveal, { useReveal } from "./Reveal";
 import { stateIcon } from "./changeStates";
 import { enter, spring, stagger } from "./motion";
 
-export type AnalyticsView =
-  "activity" | "changes" | "governance" | "health" | "milestones";
+/** The three Activity tabs. Space health lives on the Spaces page and
+ * achievements are a lens on the contribution stream, so neither is a tab. */
+export type AnalyticsView = "activity" | "changes" | "governance";
 const tabs: [AnalyticsView, string][] = [
   ["activity", "Overview"],
   ["changes", "What changed?"],
-  ["milestones", "Milestones"],
   ["governance", "Governance"],
-  ["health", "Space health"],
 ];
 type SavedView = {
   name: string;
@@ -107,6 +106,7 @@ type Drill = {
   people?: PersonActivity[];
   events?: Activity[];
 };
+type Achievement = Milestone & { curator: Curator };
 const count = (n: number) => n.toLocaleString();
 const delta = (a: number, b: number) => `${a > b ? "+" : ""}${count(a - b)}`;
 
@@ -139,8 +139,8 @@ function ActivityWorkspaceBody({
   snapshot: Snapshot;
   days: number;
   view: AnalyticsView;
-  /** Engagement statistics are an editor tool, so they stay out of the public
-   * workspace entirely: no tiles, no charts and no drill-down to named people. */
+  /** Engagement and visit statistics are editor tools, so they stay out of
+   * the public workspace entirely: no tiles, no charts and no drill-down. */
   editor?: boolean;
   onDays: (days: number) => void;
   onNavigate: (view: AnalyticsView) => void;
@@ -155,6 +155,9 @@ function ActivityWorkspaceBody({
   );
   const [period, setPeriod] = useState<ActivityPeriod | null>(null);
   const [query, setQuery] = useState("");
+  const [lens, setLens] = useState<"contributions" | "achievements">(
+    "contributions",
+  );
   const [change, setChange] = useState("all"),
     [proposalFilter, setProposalFilter] = useState("all");
   const [limit, setLimit] = useState(30),
@@ -163,6 +166,8 @@ function ActivityWorkspaceBody({
     [savingView, setSavingView] = useState(false),
     [viewName, setViewName] = useState("");
   const [notice, setNotice] = useState("");
+  const [figuresOpen, toggleFigures] = useReveal("activity-figures");
+  const [statsOpen, toggleStats] = useReveal("changes-stats");
   const data = useMemo(
     () =>
       buildAnalytics(
@@ -173,21 +178,14 @@ function ActivityWorkspaceBody({
     [snapshot, days, filters, view],
   );
   const engagement = useMemo(
-    () => (editor ? engagementStats(data) : null),
-    [data, editor],
+    () => (editor && statsOpen ? engagementStats(data) : null),
+    [data, editor, statsOpen],
   );
   const governance = useMemo(
     () => governanceReport(snapshot, data, days, filters.space),
     [snapshot, data, days, filters.space],
   );
-  const health = useMemo(
-    () =>
-      spaceHealth(snapshot, data).filter(
-        (s) => filters.space === "all" || s.space.id === filters.space,
-      ),
-    [snapshot, data, filters.space],
-  );
-  const milestones = useMemo(
+  const achievements = useMemo<Achievement[]>(
     () =>
       data.rows
         .flatMap((row) =>
@@ -205,6 +203,14 @@ function ActivityWorkspaceBody({
       (!period || inPeriod(e, period)) &&
       (!query ||
         `${e.title} ${e.accountId ? data.owners.get(e.accountId)?.name : ""}`
+          .toLowerCase()
+          .includes(query.toLowerCase())),
+  );
+  const filteredAchievements = achievements.filter(
+    (a) =>
+      (!period || inPeriod(a.event, period)) &&
+      (!query ||
+        `${a.title} ${a.curator.name}`
           .toLowerCase()
           .includes(query.toLowerCase())),
   );
@@ -236,6 +242,9 @@ function ActivityWorkspaceBody({
     setQuery("");
     setDrill(null);
   }, [view, days, filters]);
+  useEffect(() => {
+    setLimit(30);
+  }, [lens]);
   useEffect(() => {
     setDrill(null);
   }, [snapshot]);
@@ -315,23 +324,41 @@ function ActivityWorkspaceBody({
             `- ${r.curator.name}: ${changeLabels[r.change]}; ${r.previous.length} → ${r.current.length} actions. Atlas record: ${r.curator.id}`,
         ),
       "",
-      "Based on available observed history. Backfills can revise comparisons. Quiet periods are not evidence of a Sybil identity. Private assessments are excluded.",
+      "Based on available observed history. Backfills can revise comparisons. Quiet periods are not evidence of a dormant account. Private assessments are excluded.",
     ];
     download("atlas-contribution-brief.md", lines.join("\n"), "text/markdown");
   };
   return (
     <div className="workspace-body intelligence-workspace">
-      <nav className="insight-tabs" aria-label="Activity insights">
-        {tabs.map(([key, label]) => (
+      <div className="insight-tabrow">
+        <nav className="insight-tabs" aria-label="Activity insights">
+          {tabs.map(([key, label]) => (
+            <button
+              key={key}
+              aria-current={view === key ? "page" : undefined}
+              onClick={() => onNavigate(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="insight-toolbar-actions">
           <button
-            key={key}
-            aria-current={view === key ? "page" : undefined}
-            onClick={() => onNavigate(key)}
+            className="secondary"
+            onClick={() => setSavingView((v) => !v)}
           >
-            {label}
+            <Bookmark size={14} />
+            Save view
           </button>
-        ))}
-      </nav>
+          <button className="secondary" onClick={exportData}>
+            <ArrowDownToLine size={14} />
+            Export comparison
+          </button>
+          <button className="secondary" onClick={brief}>
+            Download brief
+          </button>
+        </div>
+      </div>
       <div className="insight-filterbar">
         <label className="person-filter">
           Person
@@ -420,22 +447,6 @@ function ActivityWorkspaceBody({
             <option value="all">All canonical source records</option>
           </select>
         </label>
-        <div className="insight-toolbar-actions">
-          <button
-            className="secondary"
-            onClick={() => setSavingView((v) => !v)}
-          >
-            <Bookmark size={14} />
-            Save view
-          </button>
-          <button className="secondary" onClick={exportData}>
-            <ArrowDownToLine size={14} />
-            Export comparison
-          </button>
-          <button className="secondary" onClick={brief}>
-            Download brief
-          </button>
-        </div>
       </div>
       {filters.person && filters.person !== "all" && (
         <div className="person-focus">
@@ -460,9 +471,10 @@ function ActivityWorkspaceBody({
       )}
       {filters.kind === "debate" && view !== "governance" && (
         <p className="debate-definition">
-          Debates count edits to Geo debate records, attributed to the account
-          that recorded them. This does not establish who participated in the
-          debate. The directory scope may exclude automated recording accounts.
+          Debates count each verified participant in a Geo debate record, with
+          their recorded stance where Geo lists one. Dates are when Geo recorded
+          the debate. Editing a debate record is an ordinary edit, not
+          participation.
         </p>
       )}
       {savingView && (
@@ -566,61 +578,69 @@ function ActivityWorkspaceBody({
             selected={period}
             onSelect={setPeriod}
           />
-          <div className="insight-metrics is-editorial">
-            <Metric
-              label="Recorded contributions"
-              value={data.visible.length}
-              detail={
-                days
-                  ? `${delta(data.current.length, data.previous.length)} vs previous ${data.comparisonDays} days`
-                  : "All available observed history"
-              }
-              onClick={() =>
-                setDrill({
-                  title: "Recorded contributions",
-                  detail:
-                    "Unique source actions matching the current population, space and contribution filters.",
-                  events: data.visible,
-                })
-              }
-            />
-            <Metric
-              label="Contributing people"
-              value={participating.length}
-              detail={
-                days
-                  ? `${delta(participating.length, previousPeople.length)} vs previous window`
-                  : "Canonical directory records with observed work"
-              }
-              onClick={() =>
-                setDrill({
-                  title: "Contributing people",
-                  detail:
-                    "Directory records with at least one matching contribution. This is not a count of verified humans.",
-                  people: participating,
-                })
-              }
-            />
-            <Metric
-              label="Returning contributors"
-              value={returning.length}
-              detail={`Contributed in the last ${data.comparisonDays} days and earlier`}
-              onClick={() =>
-                setDrill({
-                  title: "Returning contributors",
-                  detail:
-                    "At least one matching action in the comparison window and one before it.",
-                  people: returning,
-                })
-              }
-            />
-            <Metric
-              label="Changes to explore"
-              value={changes.length}
-              detail={`Two consecutive ${data.comparisonDays}-day periods`}
-              onClick={() => onNavigate("changes")}
-            />
-          </div>
+          <Reveal
+            id="activity-figures"
+            label="Contribution figures"
+            hint="Recorded contributions, contributing people, returning contributors and changes"
+            open={figuresOpen}
+            onToggle={toggleFigures}
+          >
+            <div className="insight-metrics is-editorial">
+              <Metric
+                label="Recorded contributions"
+                value={data.visible.length}
+                detail={
+                  days
+                    ? `${delta(data.current.length, data.previous.length)} vs previous ${data.comparisonDays} days`
+                    : "All available observed history"
+                }
+                onClick={() =>
+                  setDrill({
+                    title: "Recorded contributions",
+                    detail:
+                      "Unique source actions matching the current population, space and contribution filters.",
+                    events: data.visible,
+                  })
+                }
+              />
+              <Metric
+                label="Contributing people"
+                value={participating.length}
+                detail={
+                  days
+                    ? `${delta(participating.length, previousPeople.length)} vs previous window`
+                    : "Canonical directory records with observed work"
+                }
+                onClick={() =>
+                  setDrill({
+                    title: "Contributing people",
+                    detail:
+                      "Directory records with at least one matching contribution. This is not a count of verified humans.",
+                    people: participating,
+                  })
+                }
+              />
+              <Metric
+                label="Returning contributors"
+                value={returning.length}
+                detail={`Contributed in the last ${data.comparisonDays} days and earlier`}
+                onClick={() =>
+                  setDrill({
+                    title: "Returning contributors",
+                    detail:
+                      "At least one matching action in the comparison window and one before it.",
+                    people: returning,
+                  })
+                }
+              />
+              <Metric
+                label="Changes to explore"
+                value={changes.length}
+                detail={`Two consecutive ${data.comparisonDays}-day periods`}
+                onClick={() => onNavigate("changes")}
+              />
+            </div>
+          </Reveal>
           <div className="insight-two-columns is-editorial">
             <section className="insight-panel">
               <PanelTitle eyebrow="A CLOSER LOOK" title="Contribution mix" />
@@ -705,33 +725,91 @@ function ActivityWorkspaceBody({
           <section className="insight-panel">
             <div className="insight-section-header">
               <PanelTitle
-                eyebrow="THE WORK BEHIND THE NUMBERS"
+                eyebrow={
+                  lens === "achievements"
+                    ? "PROGRESS GROUNDED IN REAL WORK"
+                    : "THE WORK BEHIND THE NUMBERS"
+                }
                 title={
-                  period
-                    ? `Contributions · ${periodLabel(period)}`
-                    : "Contribution stream"
+                  lens === "achievements"
+                    ? period
+                      ? `Achievements · ${periodLabel(period)}`
+                      : "Achievements"
+                    : period
+                      ? `Contributions · ${periodLabel(period)}`
+                      : "Contribution stream"
                 }
               />
-              <SearchField
-                value={query}
-                onChange={setQuery}
-                placeholder="Find a person or contribution"
-              />
+              <div className="stream-tools">
+                <div
+                  className="lens-switch"
+                  role="group"
+                  aria-label="Stream lens"
+                >
+                  <button
+                    aria-pressed={lens === "contributions"}
+                    onClick={() => setLens("contributions")}
+                  >
+                    <List size={13} />
+                    Contributions
+                  </button>
+                  <button
+                    aria-pressed={lens === "achievements"}
+                    onClick={() => setLens("achievements")}
+                  >
+                    <Award size={13} />
+                    Achievements
+                  </button>
+                </div>
+                <SearchField
+                  value={query}
+                  onChange={setQuery}
+                  placeholder={
+                    lens === "achievements"
+                      ? "Find a person or achievement"
+                      : "Find a person or contribution"
+                  }
+                />
+              </div>
             </div>
-            <SourceRows
-              events={filteredEvents.slice(0, limit)}
-              owners={data.owners}
-              snapshot={snapshot}
-              onSource={onSource}
-              onCurator={onCurator}
-            />
-            <InfiniteScroll
-              shown={limit}
-              total={filteredEvents.length}
-              step={30}
-              noun="contributions"
-              onMore={setLimit}
-            />
+            {lens === "achievements" ? (
+              <>
+                <p className="lens-note">
+                  Firsts, repeat participation, governance and work across
+                  spaces, found in each person's recorded history. Every
+                  achievement opens the contribution that established it.
+                </p>
+                <AchievementFeed
+                  rows={filteredAchievements.slice(0, limit)}
+                  onCurator={onCurator}
+                  onSource={onSource}
+                />
+                <InfiniteScroll
+                  shown={limit}
+                  total={filteredAchievements.length}
+                  step={30}
+                  noun="achievements"
+                  onMore={setLimit}
+                />
+              </>
+            ) : (
+              <>
+                <SourceRows
+                  events={filteredEvents.slice(0, limit)}
+                  owners={data.owners}
+                  snapshot={snapshot}
+                  onSource={onSource}
+                  onCurator={onCurator}
+                />
+                <InfiniteScroll
+                  shown={limit}
+                  total={filteredEvents.length}
+                  step={30}
+                  noun="contributions"
+                  onMore={setLimit}
+                />
+              </>
+            )}
           </section>
         </>
       )}
@@ -742,16 +820,27 @@ function ActivityWorkspaceBody({
             title="See the movement behind the numbers."
             detail={`Compare the latest ${data.comparisonDays} days with the preceding ${data.comparisonDays}. These are changes in observed activity, not notifications of new data arriving.`}
           />
-          {editor && engagement && (
-            <EngagementStats
-              stats={engagement}
-              rows={data.rows}
-              comparisonDays={data.comparisonDays}
-              asOf={data.asOf}
-              onPeople={({ title, detail, people }) =>
-                setDrill({ title, detail, people })
-              }
-            />
+          {editor && (
+            <Reveal
+              id="changes-stats"
+              label="More stats"
+              hint="Engagement figures, daily and weekly charts, page visits · editors only"
+              open={statsOpen}
+              onToggle={toggleStats}
+            >
+              {engagement && (
+                <EngagementStats
+                  stats={engagement}
+                  rows={data.rows}
+                  comparisonDays={data.comparisonDays}
+                  asOf={data.asOf}
+                  onPeople={({ title, detail, people }) =>
+                    setDrill({ title, detail, people })
+                  }
+                />
+              )}
+              <VisitStats />
+            </Reveal>
           )}
           <div className="change-controls">
             <SearchField
@@ -807,52 +896,6 @@ function ActivityWorkspaceBody({
             noun="changes"
             onMore={setLimit}
           />
-        </>
-      )}
-      {view === "milestones" && (
-        <>
-          <InsightIntro
-            eyebrow="CURATOR MILESTONES"
-            title="Recognize progress grounded in real work."
-            detail="First contributions, repeat participation, governance and work across spaces. Every milestone opens the source that established it."
-          />
-          <section className="insight-panel milestone-feed">
-            {milestones.slice(0, limit).map((m) => (
-              <article key={`${m.curator.id}:${m.id}`}>
-                <div className="milestone-symbol">
-                  <Flag size={17} />
-                </div>
-                <div>
-                  <span className="milestone-date">
-                    {date(m.event.occurredAt)}
-                  </span>
-                  <h3>{m.title}</h3>
-                  <button
-                    className="milestone-person"
-                    onClick={() => onCurator(m.curator.id)}
-                  >
-                    <Avatar curator={m.curator} />
-                    {m.curator.name}
-                    <ArrowUpRight size={12} />
-                  </button>
-                  <p>{m.detail}</p>
-                </div>
-                <button className="secondary" onClick={() => onSource(m.event)}>
-                  View source <ArrowUpRight size={14} />
-                </button>
-              </article>
-            ))}
-            {!milestones.length && (
-              <SmallEmpty text="No observed milestones in the selected window." />
-            )}
-            <InfiniteScroll
-              shown={limit}
-              total={milestones.length}
-              step={30}
-              noun="milestones"
-              onMore={setLimit}
-            />
-          </section>
         </>
       )}
       {view === "governance" && (
@@ -1001,79 +1044,6 @@ function ActivityWorkspaceBody({
           </section>
         </>
       )}
-      {view === "health" && (
-        <>
-          <InsightIntro
-            eyebrow="SPACE HEALTH"
-            title="Understand the people sustaining each space."
-            detail={`Compare contribution volume and participation over two ${data.comparisonDays}-day windows. Concentration describes the observed work; it is not a quality or trust score.`}
-          />
-          <section className="insight-panel">
-            <div className="insight-table-scroll">
-              <table className="insight-table">
-                <thead>
-                  <tr>
-                    <th>Space</th>
-                    <th>Contributions</th>
-                    <th>Contributors</th>
-                    <th>Previous contributors</th>
-                    <th>Top two share</th>
-                    <th>Returned</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {health.map((s) => (
-                    <tr key={s.space.id}>
-                      <th>
-                        <button
-                          className="space-health-name"
-                          onClick={() => {
-                            set("space", s.space.id);
-                            onNavigate("activity");
-                          }}
-                        >
-                          <i style={{ background: s.space.color }} />
-                          {s.space.name}
-                        </button>
-                      </th>
-                      <td>
-                        {count(s.current)}{" "}
-                        <small>({delta(s.current, s.previous)})</small>
-                      </td>
-                      <td>
-                        <button
-                          onClick={() =>
-                            setDrill({
-                              title: s.space.name,
-                              detail:
-                                "People with explicitly attributed contributions in this space during the current comparison window.",
-                              people: s.contributors,
-                            })
-                          }
-                        >
-                          {s.contributors.length}
-                        </button>
-                      </td>
-                      <td>{s.previousContributors}</td>
-                      <td>
-                        {s.topTwoShare === null
-                          ? "—"
-                          : `${Math.round(s.topTwoShare * 100)}%`}
-                      </td>
-                      <td>{s.returned}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="insight-footnote">
-              An action attributed to several spaces appears in each space, but
-              only once in global totals. Unknown space attribution is excluded
-              here.
-            </p>
-          </section>
-        </>
-      )}
       <details className="analytics-definitions">
         <summary>
           <Info size={14} />
@@ -1100,44 +1070,211 @@ function ActivityWorkspaceBody({
         </button>
       </details>
       {drill && (
-        <TraceDialog
-          title={drill.title}
+        <DrillDialog
+          drill={drill}
+          owners={data.owners}
+          snapshot={snapshot}
           onClose={() => setDrill(null)}
-          className="insight-drilldown"
-        >
-          <p className="insight-drill-intro">{drill.detail}</p>
-          {drill.people ? (
-            <PeopleDrill
-              rows={drill.people}
-              onCurator={(id) => {
-                setDrill(null);
-                onCurator(id);
-              }}
-            />
-          ) : (
-            <SourceRows
-              events={(drill.events ?? []).slice(0, 100)}
-              owners={data.owners}
-              snapshot={snapshot}
-              onSource={(e) => {
-                setDrill(null);
-                onSource(e);
-              }}
-              onCurator={(id) => {
-                setDrill(null);
-                onCurator(id);
-              }}
-            />
-          )}
-          {drill.events && drill.events.length > 100 && (
-            <p className="insight-footnote">
-              Showing the first 100 of {count(drill.events.length)} sources.
-              Open a person’s activity for their full available history.
-            </p>
-          )}
-        </TraceDialog>
+          onCurator={onCurator}
+          onSource={onSource}
+        />
       )}
     </div>
+  );
+}
+function DrillDialog({
+  drill,
+  owners,
+  snapshot,
+  onClose,
+  onCurator,
+  onSource,
+}: {
+  drill: Drill;
+  owners: Map<string, Curator>;
+  snapshot: Snapshot;
+  onClose: () => void;
+  onCurator: (id: string) => void;
+  onSource: (e: Activity) => void;
+}) {
+  return (
+    <TraceDialog
+      title={drill.title}
+      onClose={onClose}
+      className="insight-drilldown"
+    >
+      <p className="insight-drill-intro">{drill.detail}</p>
+      {drill.people ? (
+        <PeopleDrill
+          rows={drill.people}
+          onCurator={(id) => {
+            onClose();
+            onCurator(id);
+          }}
+        />
+      ) : (
+        <SourceRows
+          events={(drill.events ?? []).slice(0, 100)}
+          owners={owners}
+          snapshot={snapshot}
+          onSource={(e) => {
+            onClose();
+            onSource(e);
+          }}
+          onCurator={(id) => {
+            onClose();
+            onCurator(id);
+          }}
+        />
+      )}
+      {drill.events && drill.events.length > 100 && (
+        <p className="insight-footnote">
+          Showing the first 100 of {count(drill.events.length)} sources. Open a
+          person’s activity for their full available history.
+        </p>
+      )}
+    </TraceDialog>
+  );
+}
+function AchievementFeed({
+  rows,
+  onCurator,
+  onSource,
+}: {
+  rows: Achievement[];
+  onCurator: (id: string) => void;
+  onSource: (e: Activity) => void;
+}) {
+  return (
+    <div className="milestone-feed">
+      {rows.map((m) => (
+        <article key={`${m.curator.id}:${m.id}`}>
+          <div className="milestone-symbol">
+            <Flag size={17} />
+          </div>
+          <div>
+            <span className="milestone-date">{date(m.event.occurredAt)}</span>
+            <h3>{m.title}</h3>
+            <button
+              className="milestone-person"
+              onClick={() => onCurator(m.curator.id)}
+            >
+              <Avatar curator={m.curator} />
+              {m.curator.name}
+              <ArrowUpRight size={12} />
+            </button>
+            <p>{m.detail}</p>
+          </div>
+          <button className="secondary" onClick={() => onSource(m.event)}>
+            View source <ArrowUpRight size={14} />
+          </button>
+        </article>
+      ))}
+      {!rows.length && (
+        <SmallEmpty text="No observed achievements match this window and filters." />
+      )}
+    </div>
+  );
+}
+/** The Space health table, shown on the Spaces page. It reads the same
+ * analytics as the Activity views with the default population. */
+export function SpaceHealth({
+  snapshot,
+  days,
+  onSpace,
+  onCurator,
+  onSource,
+}: {
+  snapshot: Snapshot;
+  days: number;
+  onSpace: (id: string) => void;
+  onCurator: (id: string) => void;
+  onSource: (e: Activity) => void;
+}) {
+  const data = useMemo(() => buildAnalytics(snapshot, days), [snapshot, days]);
+  const health = useMemo(() => spaceHealth(snapshot, data), [snapshot, data]);
+  const [drill, setDrill] = useState<Drill | null>(null);
+  return (
+    <LazyMotion features={domAnimation} strict>
+      <div className="intelligence-workspace space-health">
+        <InsightIntro
+          eyebrow="SPACE HEALTH"
+          title="Understand the people sustaining each space."
+          detail={`Compare contribution volume and participation over two ${data.comparisonDays}-day windows. Concentration describes the observed work; it is not a quality or trust score.`}
+        />
+        <section className="insight-panel">
+          <div className="insight-table-scroll">
+            <table className="insight-table">
+              <thead>
+                <tr>
+                  <th>Space</th>
+                  <th>Contributions</th>
+                  <th>Contributors</th>
+                  <th>Previous contributors</th>
+                  <th>Top two share</th>
+                  <th>Returned</th>
+                </tr>
+              </thead>
+              <tbody>
+                {health.map((s) => (
+                  <tr key={s.space.id}>
+                    <th>
+                      <button
+                        className="space-health-name"
+                        onClick={() => onSpace(s.space.id)}
+                      >
+                        <i style={{ background: s.space.color }} />
+                        {s.space.name}
+                      </button>
+                    </th>
+                    <td>
+                      {count(s.current)}{" "}
+                      <small>({delta(s.current, s.previous)})</small>
+                    </td>
+                    <td>
+                      <button
+                        onClick={() =>
+                          setDrill({
+                            title: s.space.name,
+                            detail:
+                              "People with explicitly attributed contributions in this space during the current comparison window.",
+                            people: s.contributors,
+                          })
+                        }
+                      >
+                        {s.contributors.length}
+                      </button>
+                    </td>
+                    <td>{s.previousContributors}</td>
+                    <td>
+                      {s.topTwoShare === null
+                        ? "—"
+                        : `${Math.round(s.topTwoShare * 100)}%`}
+                    </td>
+                    <td>{s.returned}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="insight-footnote">
+            An action attributed to several spaces appears in each space, but
+            only once in global totals. Unknown space attribution is excluded
+            here.
+          </p>
+        </section>
+        {drill && (
+          <DrillDialog
+            drill={drill}
+            owners={data.owners}
+            snapshot={snapshot}
+            onClose={() => setDrill(null)}
+            onCurator={onCurator}
+            onSource={onSource}
+          />
+        )}
+      </div>
+    </LazyMotion>
   );
 }
 function Metric({
@@ -1502,7 +1639,8 @@ function PeopleDrill({
   );
 }
 
-export function CuratorMilestones({
+/** A person's achievements, on their profile page. */
+export function CuratorAchievements({
   curator,
   snapshot,
   onSource,
@@ -1511,7 +1649,7 @@ export function CuratorMilestones({
   snapshot: Snapshot;
   onSource: (e: Activity) => void;
 }) {
-  const milestones = useMemo(
+  const achievements = useMemo(
     () =>
       curatorMilestones(
         [
@@ -1536,13 +1674,13 @@ export function CuratorMilestones({
   );
   return (
     <section className="curator-milestones">
-      <PanelTitle eyebrow="PROGRESS OVER TIME" title="Curator milestones" />
+      <PanelTitle eyebrow="PROGRESS OVER TIME" title="Achievements" />
       <p>
         Across all available history. First observed does not establish a join
         date.
       </p>
       <ol className="personal-milestone-list">
-        {milestones.map((m, i) => (
+        {achievements.map((m, i) => (
           <li key={m.id}>
             <span className="personal-milestone-step" aria-hidden="true">
               {String(i + 1).padStart(2, "0")}
@@ -1562,8 +1700,8 @@ export function CuratorMilestones({
           </li>
         ))}
       </ol>
-      {!milestones.length && (
-        <SmallEmpty text="No source-backed milestones available yet." />
+      {!achievements.length && (
+        <SmallEmpty text="No source-backed achievements available yet." />
       )}
     </section>
   );

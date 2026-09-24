@@ -7,17 +7,23 @@ import {
   ArrowUpRight,
   Check,
   Columns2,
+  Globe2,
   LayoutGrid,
   List,
   Search,
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import { geoSpaceUrl } from "../shared/spaces";
 import type { Activity, Annotation, Curator, Snapshot } from "../shared/model";
 import {
+  blankAnnotation,
+  CLASSIFICATIONS,
   csvCell,
   displayedTier,
-  INTERNAL_ROLES,
+  GEO_TEAM_ROLES,
+  normalizeRole,
+  normalizeStatus,
   STATUS,
   TIERS,
 } from "../shared/model";
@@ -25,17 +31,25 @@ import {
   curatorContextIndex,
   emptyDirectoryFilters,
   filterCurators,
-  normalize,
   type DirectoryFilters,
 } from "../shared/curator-context";
 import { Avatar, ago } from "./DataViews";
 import {
+  ProfileFacts,
   RatingStars,
   ReviewBadges,
   SocialLinks,
-  FollowerCounts,
   TopicTag,
 } from "./CuratorContext";
+import QuickAssessment from "./QuickAssessment";
+import { inSeason, joinedAt, seasonOf, type Season } from "../shared/seasons";
+import { headline, publicLinks } from "../shared/profile-links";
+import {
+  communityRoles,
+  COMMUNITY_ROLE_FILTERS,
+  type CommunityRoleFilter,
+} from "../shared/roles";
+import { positions } from "../shared/votes";
 import TraceDialog from "./TraceDialog";
 import InfiniteScroll from "./InfiniteScroll";
 import { ActivityRibbon } from "./ContributionStory";
@@ -43,36 +57,55 @@ import {
   activityStatus,
   followerCount,
   compareFollowers,
+  matchesKind,
   snapshotTime,
 } from "../shared/analytics";
-import { indexActivity } from "../shared/trace";
+import { activityLabel, indexActivity } from "../shared/trace";
 import { inPeriod, type ActivityPeriod } from "../shared/contribution-story";
 
 /** People cards load in batches as the reader scrolls. */
 const BATCH = 24;
+/** One "Activity" filter covers the automatic status and the work labels. */
+const ACTIVITY_STATUS_OPTIONS: [string, string][] = [
+  ["status:active", "Active · contribution in the last 90 days"],
+  ["status:inactive", "Inactive · nothing recorded for 90 days"],
+  ["status:unknown", "Unknown · not enough history"],
+];
 
 export default function CuratorDirectory({
   snapshot,
   events,
   annotations,
   editor,
+  canEdit = false,
+  season,
   initialSkill = "",
   initialSpace = "",
   days = 90,
   onOpen,
+  onAssess,
+  onQuickSave,
+  onConflict,
 }: {
   snapshot: Snapshot;
   events: Activity[];
   annotations: Annotation[];
   editor: boolean;
+  /** Private assessments loaded and the database ready: quick saves are allowed. */
+  canEdit?: boolean;
+  /** Season page: people who joined in that season, plus editors and the Geo team. */
+  season?: Season;
   initialSkill?: string;
   initialSpace?: string;
   days?: number;
   onOpen: (id: string) => void;
+  /** Opens the full assessment dialog for a person. */
+  onAssess?: (id: string) => void;
+  onQuickSave?: (a: Annotation) => void;
+  onConflict?: (message: string) => void;
 }) {
   const [filters, setFilters] = useState<DirectoryFilters>({
     ...emptyDirectoryFilters,
-    activity: "observed",
     skill: initialSkill,
     space: initialSpace,
   });
@@ -86,9 +119,16 @@ export default function CuratorDirectory({
     setFilters((f) => ({ ...f, skill: initialSkill }));
   }, [initialSkill]);
   useEffect(() => setPeriod(null), [days]);
+  // The contribution type narrows the events behind every card, so counts,
+  // recency, sorting and the period selection all follow it.
   const focusedEvents = useMemo(
-    () => (period ? events.filter((e) => inPeriod(e, period)) : events),
-    [events, period],
+    () =>
+      events.filter(
+        (e) =>
+          (!period || inPeriod(e, period)) &&
+          matchesKind(e, filters.kind ?? "all"),
+      ),
+    [events, period, filters.kind],
   );
   const [showFilters, setShowFilters] = useState(true),
     [layout, setLayout] = useState("cards"),
@@ -101,12 +141,26 @@ export default function CuratorDirectory({
     [snapshot, focusedEvents],
   );
   const allActivity = useMemo(() => indexActivity(snapshot), [snapshot]);
+  const eventsOf = (c: Curator) =>
+    c.accountIds.flatMap((id) => allActivity.get(id) ?? []);
+  // Earliest observed contribution: the season fallback for people without a Geo profile date.
+  const firstObserved = useMemo(
+    () =>
+      new Map(
+        snapshot.curators.map((c) => [
+          c.id,
+          c.accountIds
+            .map((id) => allActivity.get(id)?.at(-1)?.occurredAt ?? null)
+            .filter((v): v is string => !!v)
+            .sort()[0] ?? null,
+        ]),
+      ),
+    [snapshot, allActivity],
+  );
+  const rolesOf = (c: Curator) =>
+    communityRoles(c, snapshot, eventsOf(c), firstObserved.get(c.id) ?? null);
   const statusFor = (c: Curator) =>
-    activityStatus(
-      c,
-      c.accountIds.flatMap((id) => allActivity.get(id) ?? []),
-      snapshot,
-    );
+    activityStatus(c, eventsOf(c), snapshot);
   const byAnnotation = useMemo(
     () => new Map((editor ? annotations : []).map((a) => [a.curatorId, a])),
     [annotations, editor],
@@ -116,30 +170,29 @@ export default function CuratorDirectory({
       snapshot.curators.map((c) => c.profileContext?.topic).filter(Boolean),
     ),
   ].sort() as string[];
-  const skills = useMemo(
-    () =>
-      [
-        ...new Map(
-          snapshot.curators
-            .flatMap((c) => c.skills)
-            .map((s) => [normalize(s), s.trim()]),
-        ).values(),
-      ]
-        .filter(Boolean)
-        .sort(),
-    [snapshot],
-  );
   const rows = useMemo(
     () =>
-      filterCurators(snapshot, index, filters, annotations, editor)
+      filterCurators(snapshot, index, filters, annotations, editor, {
+        events: eventsOf,
+        firstObserved: (c) => firstObserved.get(c.id) ?? null,
+      })
+        .filter(
+          (c) =>
+            !season ||
+            inSeason(
+              c,
+              season,
+              snapshot,
+              firstObserved.get(c.id) ?? null,
+              byAnnotation.get(c.id),
+            ),
+        )
         .filter(
           (c) =>
             !activityTag ||
-            activityTags(
-              c,
-              c.accountIds.flatMap((id) => allActivity.get(id) ?? []),
-              snapshot,
-            ).some((t) => t.id === activityTag),
+            activityTags(c, eventsOf(c), snapshot).some(
+              (t) => t.id === activityTag,
+            ),
         )
         .filter((c) => !period || index.get(c.id)!.events.length > 0)
         .sort((a, b) => {
@@ -172,32 +225,73 @@ export default function CuratorDirectory({
       period,
       activityTag,
       allActivity,
+      season,
+      firstObserved,
+      byAnnotation,
     ],
   );
   useEffect(() => setLimit(BATCH), [filters, sort, period]);
   useEffect(() => {
     if (!editor)
-      setFilters((f) => ({ ...f, status: "", tier: "", team: "", rating: "" }));
+      setFilters((f) => ({
+        ...f,
+        status: "",
+        tier: "",
+        rating: "",
+        team: f.team === "geo" ? "geo" : "",
+      }));
   }, [editor]);
   const picks = compare
     .map((id) => snapshot.curators.find((c) => c.id === id))
     .filter(Boolean) as Curator[];
   const set = (key: keyof DirectoryFilters, value: string) => {
     if (key === "directory" || key === "activityStatus") setPeriod(null);
-    setFilters((f) => ({
-      ...f,
-      [key]: value,
-      ...(key === "activityStatus" && value ? { activity: "all" } : {}),
-    }));
+    setFilters((f) => ({ ...f, [key]: value }));
   };
+  const setActivity = (value: string) => {
+    const [kind, id] = value.split(":");
+    setActivityTag(kind === "tag" ? id : "");
+    set("activityStatus", kind === "status" ? id : "");
+    setLimit(BATCH);
+  };
+  const activityValue = activityTag
+    ? `tag:${activityTag}`
+    : filters.activityStatus
+      ? `status:${filters.activityStatus}`
+      : "";
   const activeFilters = Object.entries(filters).filter(
     ([key, value]) =>
       key !== "query" &&
       key !== "directory" &&
+      key !== "activity" &&
       value &&
       value !== "all" &&
-      (editor || !["status", "tier", "team", "rating"].includes(key)),
+      (editor || !["status", "tier", "rating"].includes(key)),
   );
+  const chipLabel = (key: string, value: string) =>
+    key === "space"
+      ? (snapshot.spaces.find((s) => s.id === value)?.name ?? value)
+      : key === "team"
+        ? value === "geo"
+          ? "Geo team"
+          : `Geo ${GEO_TEAM_ROLES[value as keyof typeof GEO_TEAM_ROLES]?.label ?? value}`
+        : key === "role"
+          ? COMMUNITY_ROLE_FILTERS[value as CommunityRoleFilter] ?? value
+          : key === "kind"
+            ? (activityLabel[value as keyof typeof activityLabel] ?? value)
+            : key === "status"
+              ? STATUS[value as keyof typeof STATUS]?.label ?? value
+              : key === "activityStatus"
+                ? `${value[0].toUpperCase()}${value.slice(1)}`
+                : key === "rating"
+                  ? value === "unrated"
+                    ? "Unrated"
+                    : `${value}+ stars`
+                  : key === "tier"
+                    ? value === "none"
+                      ? "No tier"
+                      : `${value[0].toUpperCase()}${value.slice(1)}`
+                    : value;
   const toggleCompare = (id: string) =>
     setCompare((ids) =>
       ids.includes(id)
@@ -217,27 +311,35 @@ export default function CuratorDirectory({
       "X",
       "GitHub",
       "LinkedIn",
+      "Other links",
+      "Role (Geo)",
+      "Organisation (Geo)",
+      "Location (Geo)",
+      "Joined Geo",
+      "Season",
+      "Community roles",
       "Observed actions",
       "Last observed",
       "Automatic activity status",
+      "Debates",
+      "Positions",
       "X followers (historical)",
       "GitHub followers (historical)",
       "LinkedIn followers (historical)",
       ...(editor
-        ? [
-            "Classification",
-            "Tier",
-            "Internal role",
-            "Reviewer stars",
-            "Legacy badge",
-          ]
+        ? ["Classification", "Tier", "Geo team", "Reviewer stars", "Legacy badge"]
         : []),
     ];
     const content = [
       headers,
       ...rows.map((c) => {
         const a = byAnnotation.get(c.id),
-          context = index.get(c.id)!;
+          context = index.get(c.id)!,
+          links = publicLinks(c),
+          head = headline(c),
+          all = eventsOf(c),
+          first = firstObserved.get(c.id) ?? null,
+          roles = rolesOf(c);
         return [
           c.id,
           c.name,
@@ -246,20 +348,37 @@ export default function CuratorDirectory({
           c.skills.join(" | "),
           c.accountIds.join(" | "),
           ...["x", "github", "linkedin"].map(
-            (p) =>
-              c.profileContext?.links.find((l) => l.platform === p)?.url ?? "",
+            (p) => links.find((l) => l.platform === p)?.url ?? "",
           ),
+          links
+            .filter((l) => !["x", "github", "linkedin"].includes(l.platform))
+            .map((l) => l.url)
+            .join(" | "),
+          head.role ?? "",
+          head.org ?? "",
+          c.geoProfile?.location?.name ?? "",
+          joinedAt(c, first).at ?? "",
+          seasonOf(c, first)?.toUpperCase() ?? "",
+          [
+            roles.geoTeam ? "Geo team" : "",
+            roles.editor ? "Space editor" : "",
+            roles.debater ? "Debater" : "",
+          ]
+            .filter(Boolean)
+            .join(" | "),
           context.events.length,
           context.last,
           statusFor(c),
+          roles.debates,
+          positions(all).length,
           ...(["x", "github", "linkedin"] as const).map((p) =>
             followerCount(c, p),
           ),
           ...(editor
             ? [
-                a?.status ?? "new",
+                STATUS[normalizeStatus(a?.status)].label,
                 displayedTier(a),
-                a?.internalRole ?? "",
+                normalizeRole(a?.internalRole),
                 a?.rating ?? 0,
                 a?.legacyBadge ?? "",
               ]
@@ -270,7 +389,7 @@ export default function CuratorDirectory({
       .map((row) => row.map(csvCell).join(","))
       .join("\r\n");
     const url = URL.createObjectURL(
-        new Blob(["\uFEFF" + content], { type: "text/csv" }),
+        new Blob(["﻿" + content], { type: "text/csv" }),
       ),
       anchor = document.createElement("a");
     anchor.href = url;
@@ -287,7 +406,7 @@ export default function CuratorDirectory({
       <span>{label}</span>
       <select
         aria-label={label}
-        value={filters[key]}
+        value={filters[key] ?? ""}
         onChange={(e) => set(key, e.target.value)}
       >
         {options.map(([id, name]) => (
@@ -298,6 +417,10 @@ export default function CuratorDirectory({
       </select>
     </label>
   );
+  const clearAll = () => {
+    setFilters(emptyDirectoryFilters);
+    setActivityTag("");
+  };
   return (
     <div className="workspace-body people-directory">
       <div className="people-toolbar">
@@ -378,63 +501,61 @@ export default function CuratorDirectory({
             ["", "Every topic"],
             ...topics.map((t) => [t, t] as [string, string]),
           ])}
-          {filterSelect("skill", "Profile skill", [
-            ["", "Every skill"],
-            ...skills.map((s) => [s, s] as [string, string]),
-          ])}
           {filterSelect("space", "Filter curators by space", [
             ["", "Every space"],
             ...snapshot.spaces.map((s) => [s.id, s.name] as [string, string]),
           ])}
-          {filterSelect("activity", "Filter curator activity", [
-            ["all", "All curators"],
-            ["observed", "Recent contributions"],
-            ["unresolved", "Unresolved identity"],
-          ])}
-          {filterSelect("social", "Linked profile", [
-            ["", "Every platform"],
-            ["x", "X"],
-            ["github", "GitHub"],
-            ["linkedin", "LinkedIn"],
-          ])}
-          {filterSelect("activityStatus", "Automatic activity status", [
-            ["", "Every activity status"],
-            ["active", "Active · last 90 days"],
-            ["inactive", "Inactive · no recent observations"],
-            ["unknown", "Unknown · insufficient history"],
+          {filterSelect("kind", "Contribution type", [
+            ["all", "All types"],
+            ...Object.entries(activityLabel).map(
+              ([key, label]) => [key, label] as [string, string],
+            ),
           ])}
           <label className="directory-filter-field">
-            <span>Activity tag</span>
+            <span>Activity</span>
             <select
-              aria-label="Filter by activity tag"
-              value={activityTag}
-              onChange={(e) => {
-                setActivityTag(e.target.value);
-                setFilters((f) => ({ ...f, activity: "all" }));
-                setPeriod(null);
-                setLimit(BATCH);
-              }}
+              aria-label="Filter by activity"
+              value={activityValue}
+              onChange={(e) => setActivity(e.target.value)}
             >
-              <option value="">Every activity tag</option>
-              {Object.entries(ACTIVITY_TAGS).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
+              <option value="">Any activity</option>
+              <optgroup label="Automatic status">
+                {ACTIVITY_STATUS_OPTIONS.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Work labels">
+                {Object.entries(ACTIVITY_TAGS).map(([key, label]) => (
+                  <option key={key} value={`tag:${key}`}>
+                    {label}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </label>
+          {filterSelect("role", "Community role", [
+            ["", "Any role"],
+            ...Object.entries(COMMUNITY_ROLE_FILTERS).map(
+              ([key, label]) => [key, label] as [string, string],
+            ),
+          ])}
+          {filterSelect("team", "Geo team", [
+            ["", "Anyone"],
+            ["geo", "Listed on Geo's team page"],
+            ...(editor
+              ? Object.entries(GEO_TEAM_ROLES).map(
+                  ([k, v]) => [k, `Geo ${v.label}`] as [string, string],
+                )
+              : []),
+          ])}
           {editor && (
             <>
               {filterSelect("status", "Classification", [
-                ["", "Any status"],
-                ...Object.entries(STATUS).map(
-                  ([k, v]) => [k, v.label] as [string, string],
-                ),
-              ])}
-              {filterSelect("team", "Geo team", [
-                ["", "Any team"],
-                ...Object.entries(INTERNAL_ROLES).map(
-                  ([k, v]) => [k, v.label] as [string, string],
+                ["", "Any classification"],
+                ...CLASSIFICATIONS.map(
+                  (k) => [k, STATUS[k].label] as [string, string],
                 ),
               ])}
               {filterSelect("tier", "Curator tier", [
@@ -461,7 +582,7 @@ export default function CuratorDirectory({
       {(!!activeFilters.length || !!activityTag) && (
         <div className="directory-active-filters">
           {activityTag && (
-            <button onClick={() => setActivityTag("")}>
+            <button onClick={() => setActivity("")}>
               {ACTIVITY_TAGS[activityTag as keyof typeof ACTIVITY_TAGS]}{" "}
               <X size={11} />
             </button>
@@ -470,29 +591,14 @@ export default function CuratorDirectory({
             <button
               key={key}
               onClick={() =>
-                set(
-                  key as keyof DirectoryFilters,
-                  key === "activity" ? "all" : "",
-                )
+                set(key as keyof DirectoryFilters, key === "kind" ? "all" : "")
               }
             >
-              {key === "space"
-                ? (snapshot.spaces.find((s) => s.id === value)?.name ?? value)
-                : key === "team"
-                  ? (INTERNAL_ROLES[value as keyof typeof INTERNAL_ROLES]
-                      ?.label ?? value)
-                  : value}
+              {chipLabel(key, String(value))}
               <X size={11} />
             </button>
           ))}
-          <button
-            onClick={() => (
-              setFilters(emptyDirectoryFilters),
-              setActivityTag("")
-            )}
-          >
-            Clear filters
-          </button>
+          <button onClick={clearAll}>Clear filters</button>
         </div>
       )}
       <div className="people-caption">
@@ -539,7 +645,12 @@ export default function CuratorDirectory({
             a = byAnnotation.get(c.id),
             spaces = [...context.spaces]
               .map((id) => snapshot.spaces.find((s) => s.id === id))
-              .filter(Boolean);
+              .filter(Boolean),
+            all = eventsOf(c),
+            head = headline(c),
+            roles = rolesOf(c),
+            stances = positions(all).length,
+            proposals = all.filter((e) => e.kind === "proposal").length;
           return (
             <article
               className={`person-card ${compare.includes(c.id) ? "is-comparing" : ""}`}
@@ -562,7 +673,16 @@ export default function CuratorDirectory({
                   <Avatar curator={c} />
                   <span>
                     <strong>{c.name}</strong>
-                    <TopicTag curator={c} />
+                    {head.text ? (
+                      <span
+                        className="person-headline"
+                        title="Role and organisation from the Geo profile"
+                      >
+                        {head.text}
+                      </span>
+                    ) : (
+                      <TopicTag curator={c} />
+                    )}
                   </span>
                 </span>
                 <p>
@@ -570,6 +690,14 @@ export default function CuratorDirectory({
                     "No biography is available in this source profile."}
                 </p>
               </button>
+              <ProfileFacts
+                curator={c}
+                firstObserved={firstObserved.get(c.id) ?? null}
+                compact
+                withHeadline={!head.text}
+                debates={roles.debates}
+                spaceEditor={roles.editor}
+              />
               <div className="person-skills">
                 {[...new Set(c.skills)].slice(0, 3).map((s) => (
                   <button
@@ -598,18 +726,29 @@ export default function CuratorDirectory({
                   </span>
                 )}
               </div>
+              <ActivityTags curator={c} events={all} snapshot={snapshot} />
               {editor && (
                 <div className="person-review">
+                  <QuickAssessment
+                    curator={c}
+                    annotation={canEdit ? (a ?? blankAnnotation(c.id)) : a}
+                    snapshot={snapshot}
+                    events={all}
+                    canEdit={canEdit && !!onQuickSave}
+                    compact
+                    onSaved={(saved) => onQuickSave?.(saved)}
+                    onConflict={(m) => onConflict?.(m)}
+                    onOpen={onAssess ? () => onAssess(c.id) : undefined}
+                  />
                   <ReviewBadges annotation={a} showRole labelStatus />
-                  <RatingStars rating={a?.rating ?? 0} />
                 </div>
               )}
-              <ActivityTags
-                curator={c}
-                events={c.accountIds.flatMap((id) => allActivity.get(id) ?? [])}
-                snapshot={snapshot}
-              />
-              <FollowerCounts curator={c} />
+              <div className="person-links">
+                <SocialLinks
+                  curator={c}
+                  empty="No public links on the Geo profile"
+                />
+              </div>
               <div className="person-activity">
                 <span>
                   <i className={context.events.length ? "has-events" : ""} />
@@ -617,6 +756,26 @@ export default function CuratorDirectory({
                   <small>in window</small>
                 </span>
                 <span>Last contribution {ago(context.last)}</span>
+                {(roles.debates > 0 || stances > 0 || proposals > 0) && (
+                  <span
+                    className="person-counts"
+                    title="Across all available history in the source snapshot; positions are the latest agree/disagree per claim"
+                  >
+                    {[
+                      roles.debates
+                        ? `${roles.debates} debate${roles.debates === 1 ? "" : "s"}`
+                        : "",
+                      stances
+                        ? `${stances} position${stances === 1 ? "" : "s"}`
+                        : "",
+                      proposals
+                        ? `${proposals} proposal${proposals === 1 ? "" : "s"}`
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                )}
                 <ActivityRibbon
                   events={context.events}
                   days={days}
@@ -625,7 +784,16 @@ export default function CuratorDirectory({
                 />
               </div>
               <div className="person-footer">
-                <SocialLinks curator={c} compact />
+                <a
+                  className="person-geo-link"
+                  href={geoSpaceUrl(c.accountIds[0] ?? "")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Open the personal space in Geo"
+                  hidden={!c.accountIds.length}
+                >
+                  <Globe2 size={13} /> Geo profile
+                </a>
                 <button onClick={() => onOpen(c.id)}>
                   Open profile
                   <ArrowUpRight size={13} />
@@ -639,14 +807,8 @@ export default function CuratorDirectory({
         <div className="people-empty">
           <Search size={24} />
           <h3>No curators match these filters</h3>
-          <p>Try another name, skill, category, or space.</p>
-          <button
-            className="secondary"
-            onClick={() => (
-              setFilters(emptyDirectoryFilters),
-              setActivityTag("")
-            )}
-          >
+          <p>Try another name, category, space or role.</p>
+          <button className="secondary" onClick={clearAll}>
             Reset filters
           </button>
         </div>
@@ -748,9 +910,7 @@ export default function CuratorDirectory({
                 <section>
                   <h4>Connect</h4>
                   <SocialLinks curator={c} />
-                  {!c.profileContext?.links.length && (
-                    <p>No linked social profiles.</p>
-                  )}
+                  {!publicLinks(c).length && <p>No linked social profiles.</p>}
                 </section>
                 {editor && (
                   <section>

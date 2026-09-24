@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { domAnimation, LazyMotion, MotionConfig } from "motion/react";
 import type { Snapshot } from "../../shared/model";
 import { preloadSnapshot } from "../snapshotPreload";
+import { recordVisit } from "../visits";
 import Closing, { LandingFooter } from "./Closing";
 import Features from "./Features";
-import Figures from "./Figures";
 import Hero from "./Hero";
+import HowItWorks from "./HowItWorks";
 import LandingNav, { goToSection } from "./LandingNav";
 import Principles from "./Principles";
 import SpaceOrbit from "./SpaceOrbit";
@@ -15,16 +16,15 @@ import { landingFigures } from "./data";
 import "./landing.css";
 
 /** The public front door. It paints without waiting for data, then reads the
- * source snapshot for its figures; the workspace reuses that same request. */
+ * source snapshot for the hero's figures; the workspace reuses that request. */
 export default function Landing() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
     const load = () =>
       preloadSnapshot().then(
         (s) => live && setSnapshot(s),
-        () => live && setFailed(true),
+        () => {},
       );
     // Start after the first paint so the page is interactive before the download.
     const idle = window.requestIdleCallback?.(load, { timeout: 900 });
@@ -42,6 +42,7 @@ export default function Landing() {
   useEffect(() => {
     const title = document.title;
     document.title = "Atlas · Curator intelligence for Geo";
+    recordVisit("landing");
     if (isSection(window.location.hash))
       goToSection(window.location.hash.slice(1), false);
     return () => {
@@ -58,7 +59,6 @@ export default function Landing() {
           <LandingNav />
           <main>
             <Hero figures={figures} />
-            <Figures figures={figures} failed={failed} />
             <div id="workspace" className="landing-anchor">
               <Features />
             </div>
@@ -70,6 +70,9 @@ export default function Landing() {
             </div>
             <div id="principles" className="landing-anchor">
               <Principles />
+            </div>
+            <div id="how-it-works" className="landing-anchor">
+              <HowItWorks />
             </div>
             <Closing figures={figures} />
           </main>

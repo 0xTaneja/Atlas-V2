@@ -26,7 +26,7 @@ const steps: [LucideIcon, string, string][] = [
   [
     Users,
     "Trace",
-    "Open a curator’s record: their overview, milestones and every observed contribution, across the spaces they work in.",
+    "Open a curator’s record: their overview, achievements and every observed contribution, across the spaces they work in.",
   ],
   [
     Pin,
@@ -36,7 +36,7 @@ const steps: [LucideIcon, string, string][] = [
   [
     Star,
     "Assess",
-    "Classify the record, rate it from one to five stars, from Copper to Platinum, add S1 Curator or Debater roles and set an owner, priority and due date.",
+    "Classify the record, rate it from one to five stars, from Copper to Platinum, assign a Geo team role and set an owner, priority and due date. The quick assessment does the same in one line per person.",
   ],
   [
     ShieldCheck,
@@ -183,7 +183,7 @@ function Scene({ step }: { step: number }) {
         </div>
         <div className="scene-tabs">
           <span>Overview</span>
-          <span>Milestones</span>
+          <span>Achievements</span>
           <b>Activity</b>
         </div>
         {(
@@ -227,7 +227,7 @@ function Scene({ step }: { step: number }) {
     return (
       <div className="scene scene-assess">
         <div className="scene-field">
-          Classification <b>Active</b>
+          Classification <b>Confirmed curator</b>
         </div>
         <div className="scene-field">
           Rating
@@ -239,10 +239,9 @@ function Scene({ step }: { step: number }) {
           <em className="scene-tier">Gold</em>
         </div>
         <div className="scene-field">
-          Roles
+          Geo team
           <span className="scene-roles">
-            <em>S1 Curator</em>
-            <em>Debater</em>
+            <em>Content Editor</em>
           </span>
         </div>
         <div className="scene-fields">

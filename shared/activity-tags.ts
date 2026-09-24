@@ -2,6 +2,7 @@ import type { Activity, Curator, Snapshot } from "./model";
 import { communityCallsFor } from "./community-calls";
 import {
   DAY,
+  snapshotStale,
   snapshotTime,
   validEvents,
   type ActivityStatus,
@@ -50,14 +51,7 @@ export function activityTags(
   now = Date.now(),
 ): ActivityTag[] {
   const asOf = snapshotTime(snapshot, now);
-  if (
-    !snapshot.fetchedAt ||
-    !Number.isFinite(Date.parse(snapshot.fetchedAt)) ||
-    now - asOf > 2 * DAY ||
-    Date.parse(snapshot.fetchedAt) > now + 60000 ||
-    curator.duplicateOf
-  )
-    return [];
+  if (snapshotStale(snapshot, now) || curator.duplicateOf) return [];
   // Shared, unresolved ownership must never award both people the same label.
   const ids = new Set(
     curator.accountIds.filter(

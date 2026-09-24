@@ -329,6 +329,29 @@ async function validCachedImage(path: string) {
     return false;
   }
 }
+/** Profile cover banners share the avatar pipeline and the public image cache,
+ * at banner proportions and without a thumbnail. */
+export async function cacheGeoCover(uri: string) {
+  if (ipfsImageUri(uri) !== uri) throw new Error("Invalid canonical IPFS URI");
+  const key = createHash("sha256").update(uri).digest("hex");
+  const name = `${key}.webp`,
+    full = resolve(AVATARS, "covers", name);
+  if (await validCachedImage(full)) return `/avatars/covers/${name}`;
+  const data = await downloadIpfs(uri);
+  const bytes = await sharp(data, imageInput)
+    .rotate()
+    .resize({
+      width: 1600,
+      height: 640,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .webp({ quality: 80 })
+    .toBuffer();
+  await mkdir(resolve(AVATARS, "covers"), { recursive: true });
+  await writeFile(full, bytes);
+  return `/avatars/covers/${name}`;
+}
 export async function cacheGeoAvatar(uri: string) {
   if (ipfsImageUri(uri) !== uri) throw new Error("Invalid canonical IPFS URI");
   const key = createHash("sha256").update(uri).digest("hex");

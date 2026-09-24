@@ -32,6 +32,12 @@ const eventSchema = z
     sourceId: id,
     version: z.number().int().min(0).optional(),
     attribution: z.enum(["source", "unknown"]),
+    vote: z
+      .object({ kind: z.number().int().min(0), value: z.number().int().min(0) })
+      .strict()
+      .optional(),
+    target: z.string().max(10000).optional(),
+    stance: z.enum(["supported", "opposed"]).optional(),
   })
   .strict();
 const proposalSchema = z
@@ -120,11 +126,14 @@ export const traceReviewSchema = z
   });
 export const reviewSchema = z
   .object({
+    // `inactive`, `sybil` and `dormant-sybil` stay accepted so older backups
+    // import; the workspace reads and saves them as `dormant`.
     status: z.enum([
       "new",
       "active",
-      "inactive",
       "duplicate",
+      "dormant",
+      "inactive",
       "sybil",
       "dormant-sybil",
     ]),
@@ -155,7 +164,7 @@ export const reviewSchema = z
       ctx.addIssue({
         code: "custom",
         message:
-          "A confirmed Sybil classification needs confirmed risk and an evidence note.",
+          "A retained Sybil classification needs confirmed risk and an evidence note; choose Dormant instead.",
       });
     if (
       v.review?.state === "completed" &&

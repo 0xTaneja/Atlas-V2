@@ -200,7 +200,9 @@ test("typed work enrichment keeps one edit identity and retains every source con
     event("one", 1, { entityIds: ["debate"] }),
     "debate",
   );
-  assert.equal(c.kind, "debate");
+  // Editing a debate record keeps the edit identity; the debate context is retained.
+  assert.equal(c.kind, "edit");
+  assert.deepEqual(c.observedKinds, ["debate"]);
   assert.deepEqual(c.workTypes, ["injection", "dataset"]);
   assert.equal(c.id, "one");
   assert.deepEqual(c.entityIds, ["story", "dataset", "debate"]);

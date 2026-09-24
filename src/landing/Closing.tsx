@@ -8,11 +8,13 @@ import { snapshotDate, type LandingFigures } from "./data";
 
 const routes = [
   ["activity", "Activity"],
-  ["curators", "People"],
+  ["season-1", "Season 1 curators"],
+  ["season-2", "Season 2 curators"],
+  ["map", "Map"],
   ["changes", "What changed?"],
   ["governance", "Governance"],
-  ["health", "Space health"],
   ["spaces", "Spaces"],
+  ["health", "Space health"],
 ] as const;
 
 export default function Closing({

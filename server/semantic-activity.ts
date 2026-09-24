@@ -202,6 +202,15 @@ export async function syncSemanticActivity(
   });
 }
 
+/** An edit is a comment or ranking when that is its only typed context. Editing a
+ * debate record is still an edit: participating in the debate is a separate
+ * Debate contribution of the participants (server/debates.ts). */
+export function editKind(
+  observedKinds: NonNullable<Activity["observedKinds"]>,
+): Activity["kind"] {
+  const typed = observedKinds.filter((k) => k !== "debate");
+  return typed.length === 1 ? typed[0] : "edit";
+}
 /** Keep one edit identity even if it changes both a debate and other typed records. */
 export function mergeSemanticEdit(
   previous: Activity | undefined,
@@ -223,11 +232,7 @@ export function mergeSemanticEdit(
   return {
     ...previous,
     ...incoming,
-    kind: observedKinds.includes("debate")
-      ? "debate"
-      : observedKinds.length === 1
-        ? observedKinds[0]
-        : "edit",
+    kind: editKind(observedKinds),
     observedKinds,
     workTypes: [
       ...new Set([

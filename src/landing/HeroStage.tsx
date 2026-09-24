@@ -148,9 +148,7 @@ export default function HeroStage({
               <div className="mock-tabs">
                 <b>Overview</b>
                 <span>What changed?</span>
-                <span>Milestones</span>
                 <span>Governance</span>
-                <span>Space health</span>
               </div>
               <div className="mock-pulse">
                 <div>
@@ -171,31 +169,23 @@ export default function HeroStage({
                 </div>
                 <Ribbon values={figures?.rhythm} />
               </div>
-              <div className="mock-metrics">
-                <span>
-                  Recorded contributions
-                  <b className="is-lead">
-                    <Figure value={figures?.recent} />
-                  </b>
-                </span>
-                <span>
-                  Contributing people
-                  <b>
-                    <Figure value={figures?.contributors} />
-                  </b>
-                </span>
-                <span>
-                  Proposals observed
-                  <b>
-                    <Figure value={figures?.proposals} />
-                  </b>
-                </span>
-                <span>
-                  People in the directory
-                  <b>
-                    <Figure value={figures?.people} />
-                  </b>
-                </span>
+              <div className="mock-mix">
+                <span className="mock-eyebrow">A closer look · Contribution mix</span>
+                {(
+                  [
+                    ["Edits", 78],
+                    ["Proposals", 34],
+                    ["Votes", 52],
+                    ["Debates", 18],
+                  ] as const
+                ).map(([label, share]) => (
+                  <span className="mock-mix-row" key={label}>
+                    <span>{label}</span>
+                    <i>
+                      <b style={{ width: `${share}%` }} />
+                    </i>
+                  </span>
+                ))}
               </div>
             </div>
           </div>

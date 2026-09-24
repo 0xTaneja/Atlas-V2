@@ -21,7 +21,7 @@ const principles: [LucideIcon, string, string][] = [
   [
     CircleHelp,
     "Missing is not negative",
-    "A missing observation does not establish inactivity or a Sybil identity. Unknown stays unknown, and partial history is disclosed.",
+    "A missing observation does not establish inactivity or a dormant account. Unknown stays unknown, and partial history is disclosed.",
   ],
   [
     LockKeyhole,

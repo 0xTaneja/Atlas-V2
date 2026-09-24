@@ -7,6 +7,7 @@ export const SECTIONS = [
   ["space-map", "Spaces"],
   ["reviews", "Reviews"],
   ["principles", "Principles"],
+  ["how-it-works", "How it works"],
 ] as const;
 
 export const isSection = (hash: string) =>

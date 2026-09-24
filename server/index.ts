@@ -1,4 +1,5 @@
 import { readProposalContent, ProposalContentError } from "./proposal-content";
+import { readCuratorGeo, CuratorGeoError } from "./curator-geo";
 import express, { type ErrorRequestHandler } from "express";
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
@@ -30,9 +31,13 @@ import {
 import { csvCell, tierForRating, type Snapshot } from "../shared/model";
 import { addProfileContext } from "./profile-context";
 import { authConfig, createPrivyLogin } from "./privy";
+import { isVisitPage, VisitLog } from "./visits";
 
 export const app = express();
 app.disable("x-powered-by");
+// Railway terminates TLS ahead of the service; the first forwarded address is the reader's.
+if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
+export const visits = new VisitLog();
 // Evidence-bearing workspace backups can exceed the per-review request limit.
 app.use(
   "/api/reviews/import",
@@ -115,12 +120,45 @@ app.get("/api/proposals/:id/content", async (req, res) => {
       });
   }
 });
+app.get("/api/curators/:id/geo", async (req, res) => {
+  try {
+    res.json(await readCuratorGeo(req.params.id));
+  } catch (e) {
+    res.status(e instanceof CuratorGeoError ? e.status : 502).json({
+      error:
+        e instanceof CuratorGeoError
+          ? e.message
+          : "Could not read this profile from Geo.",
+    });
+  }
+});
 app.get("/api/session", async (req, res) => {
   try {
     res.json(await sessionFor(req));
   } catch {
     res.json({ role: "visitor", unavailable: true });
   }
+});
+// Page-view counts. The browser sends only the page name; the server keeps a
+// salted daily hash for the visitor count and never the address itself.
+app.post("/api/visits", requireOrigin, async (req, res) => {
+  const page = req.body?.page;
+  if (!isVisitPage(page)) {
+    res.status(400).json({ error: "Unknown page." });
+    return;
+  }
+  await visits
+    .record({
+      page,
+      address: req.ip ?? "",
+      agent: String(req.headers["user-agent"] ?? "").slice(0, 300),
+    })
+    .catch(() => {});
+  res.status(204).end();
+});
+app.get("/api/visits", requireEditor, async (req, res) => {
+  const days = Number(req.query.days ?? 30);
+  res.json(await visits.report(Number.isFinite(days) ? days : 30));
 });
 app.post("/api/auth/challenge", requireOrigin, challenge);
 app.get("/api/auth/config", (_req, res) => res.json(authConfig()));
@@ -478,7 +516,13 @@ if (process.env.ATLAS_TEST !== "1") {
     console.log(`Atlas API listening on ${host}:${port}`),
   );
   const shutdown = () => {
-    server.close(() => void closeDatabase().finally(() => process.exit(0)));
+    server.close(
+      () =>
+        void visits
+          .flush()
+          .finally(closeDatabase)
+          .finally(() => process.exit(0)),
+    );
     server.closeIdleConnections();
   };
   process.once("SIGTERM", shutdown);

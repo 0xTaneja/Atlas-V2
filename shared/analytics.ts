@@ -22,6 +22,25 @@ export function snapshotTime(snapshot: Snapshot, now = Date.now()) {
   const at = Date.parse(snapshot.fetchedAt ?? "");
   return Number.isFinite(at) ? Math.min(at, now) : now;
 }
+/** A snapshot older than two days (or with an invalid/future time) cannot support
+ * a current activity status or work tag; the UI says so instead of "unknown". */
+export function snapshotStale(snapshot: Snapshot, now = Date.now()) {
+  const fetched = Date.parse(snapshot.fetchedAt ?? "");
+  return (
+    !Number.isFinite(fetched) || fetched > now + 60000 || now - fetched > 2 * DAY
+  );
+}
+/** One contribution-type rule for analytics and the people directory. Typed
+ * comment/ranking contexts live on the underlying edit. Debate means taking
+ * part in a debate; editing a debate record is an edit. */
+export function matchesKind(event: Activity, kind: string) {
+  return (
+    kind === "all" ||
+    event.kind === kind ||
+    (kind !== "debate" &&
+      !!event.observedKinds?.includes(kind as "comment" | "ranking"))
+  );
+}
 export function validEvents(events: Activity[], now = Date.now()) {
   return uniqueActivity(events)
     .filter(
@@ -56,13 +75,7 @@ export function activityStatusFromLast(
   snapshot: Snapshot,
   now = Date.now(),
 ): ActivityStatus {
-  const fetched = Date.parse(snapshot.fetchedAt ?? "");
-  if (
-    !Number.isFinite(fetched) ||
-    fetched > now + 60000 ||
-    now - fetched > 2 * DAY ||
-    !curator.accountIds.length
-  )
+  if (snapshotStale(snapshot, now) || !curator.accountIds.length)
     return "unknown";
   if (communityCallsFor(curator, snapshot, now).length) return "active";
   const time = Date.parse(last ?? "");
@@ -172,11 +185,7 @@ export function buildAnalytics(
       e.accountId &&
       owners.has(e.accountId) &&
       (filters.space === "all" || eventSpaces(e).includes(filters.space)) &&
-      (filters.kind === "all" ||
-        e.kind === filters.kind ||
-        e.observedKinds?.includes(
-          filters.kind as "comment" | "ranking" | "debate",
-        )),
+      matchesKind(e, filters.kind),
   );
   const byPerson = new Map<string, Activity[]>();
   for (const e of history) {
