@@ -1,6 +1,6 @@
 # Atlas V2
 
-Atlas is a curator workspace for exploring the people, contributions and relationships shaping Geo, and recording source-backed team assessments.
+Atlas is a workspace for exploring the people, contributions and relationships shaping Geo.
 
 ## Product
 
