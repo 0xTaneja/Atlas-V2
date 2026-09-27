@@ -52,7 +52,10 @@ export function ActivityRibbon({
             key={p.start}
             style={{
               height: `${Math.max(8, (p.events.length / max) * 100)}%`,
-              opacity: p.events.length ? 1 : 0.18,
+              // Busier periods read darker as well as taller.
+              opacity: p.events.length
+                ? 0.35 + 0.65 * (p.events.length / max)
+                : 0.18,
             }}
           />
         ))}

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Ahmed Abdelmalek - Profile Card</title>
+<!-- Tailwind CSS CDN with forms and container queries plugins -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            forest: {
+              50: '#f2f7f4',
+              100: '#e1ede6',
+              200: '#c5dcd0',
+              500: '#4e8568',
+              600: '#3e6f55',
+              700: '#325844'
+            },
+            sand: {
+              50: '#fbfaf8',
+              100: '#f5f3ef',
+              200: '#ece7df'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+<style data-purpose="custom-enhancements">
+    /* Subtle bar hover transition */
+    .bar-item {
+      transition: height 0.25s ease, background-color 0.2s ease;
+    }
+    .bar-item:hover {
+      background-color: #325844;
+    }
+  </style>
+</head>
+<body class="bg-[#f7f6f3] text-stone-800 antialiased min-h-screen flex items-center justify-center p-4 sm:p-6 lg:p-8">
+<!-- BEGIN: ProfileCardContainer -->
+<main class="w-full max-w-[512px] bg-white rounded-2xl border border-stone-200/80 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.06)] overflow-hidden" data-purpose="profile-card">
+<!-- Top Padding & Main Content Wrapper -->
+<div class="p-6 sm:p-7 space-y-6">
+<!-- BEGIN: HeaderSection -->
+<section class="space-y-4" data-purpose="profile-header">
+<div class="flex items-start justify-between gap-4">
+<!-- Avatar + Core Name & Discipline -->
+<div class="flex items-center gap-3.5">
+<div class="relative">
+<img alt="Ahmed Abdelmalek" class="w-14 h-14 rounded-xl object-cover ring-1 ring-stone-200 shadow-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAjEdBnoweAFKtmJn6zj3QAXdhN0nZmZuqLOfxk-9cfjgkvjkozd1u7Ykh9TOzfJVD9VzZpp2hUzJ9C06RiZNfL4yRDJoK4bbrMdcWJcFmpdWa5pJj0hyx9vpZrA7rBrcujBJF9NWMtYxCUVTrBhWAzDSACvn9jnjW0MBvlz6STdE2J3vWCo5rjO64bhodxMpVM2hu0mT-i29Gid8KxkcOEe0JMH8AS7UnxhK_1fSUX_sVH62YWdZkS4m95dQyGgb3sz00"/>
+<!-- Subtle status indicator dot -->
+<span class="absolute -bottom-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white ring-2 ring-white">
+<span class="h-2 w-2 rounded-full bg-amber-400"></span>
+</span>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<h1 class="text-lg font-semibold tracking-tight text-stone-900 leading-snug">Ahmed Abdelmalek</h1>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-teal-50 text-teal-800 border border-teal-200/60">
+<span class="w-1.5 h-1.5 rounded-full bg-teal-600"></span>
+                  Research &amp; Science
+                </span>
+</div>
+<p class="text-xs text-stone-500 font-normal mt-0.5 flex items-center gap-1.5">
+<span>Space Editor</span>
+<span class="text-stone-300">•</span>
+<span>Active since Mar 2026 (S1)</span>
+</p>
+</div>
+</div>
+<!-- Quick Action: Follow/Connect -->
+<button aria-label="Connect with Ahmed" class="h-8 w-8 rounded-full border border-stone-200 flex items-center justify-center text-stone-500 hover:text-stone-900 hover:border-stone-400 hover:bg-stone-50 transition-colors" type="button">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M12 4v16m8-8H4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</button>
+</div>
+<!-- Integrated Bio & Calm Status Line -->
+<div class="bg-stone-50/80 rounded-xl p-3.5 border border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+<p class="text-[13.5px] leading-relaxed text-stone-700">
+            Exploring Geo capabilities and serving the Geo community.
+          </p>
+<div class="inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0 px-2 py-0.5 rounded-md bg-stone-200/60 text-stone-600 text-xs font-medium" title="Currently on pause">
+<span class="w-1.5 h-1.5 rounded-full bg-stone-400"></span>
+<span>Status: Paused</span>
+</div>
+</div>
+</section>
+<!-- END: HeaderSection -->
+<!-- BEGIN: UnifiedExpertiseSection -->
+<!-- Cohesive grouping replacing scattered disconnected tags -->
+<section class="space-y-3" data-purpose="expertise-and-focus">
+<div class="space-y-1.5">
+<h2 class="text-xs font-semibold uppercase tracking-wider text-stone-400">Domain Focus &amp; Datasets</h2>
+<div class="flex flex-wrap items-center gap-1.5 text-xs">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 text-sky-800 border border-sky-200/50 font-medium">
+<span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
+              US Politics Dataset
+            </span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-800 border border-rose-200/50 font-medium">
+<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+              Relationships
+            </span>
+<span class="inline-flex items-center px-2 py-1 rounded-lg bg-stone-100 text-stone-600 font-medium text-[11px]">
+              +11 topics
+            </span>
+</div>
+</div>
+<div class="space-y-1.5 pt-1">
+<h2 class="text-xs font-semibold uppercase tracking-wider text-stone-400">Core Disciplines</h2>
+<div class="flex flex-wrap items-center gap-1.5 text-xs text-stone-600">
+<span class="px-2.5 py-1 rounded-md bg-stone-100/80 hover:bg-stone-100 transition-colors">AI Prompting</span>
+<span class="px-2.5 py-1 rounded-md bg-stone-100/80 hover:bg-stone-100 transition-colors">Content Strategy</span>
+<span class="px-2.5 py-1 rounded-md bg-stone-100/80 hover:bg-stone-100 transition-colors">Technical Writing</span>
+</div>
+</div>
+</section>
+<!-- END: UnifiedExpertiseSection -->
+<!-- BEGIN: ActivityAndImpactSection -->
+<!-- Single cohesive flow for metrics + rhythm histogram -->
+<section class="rounded-xl border border-stone-150 bg-stone-50/50 p-4 space-y-3.5" data-purpose="activity-stream">
+<div class="flex items-center justify-between">
+<div class="space-y-0.5">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-forest-600"></span>
+<span class="text-base font-semibold text-stone-900 tracking-tight">1,428 Actions</span>
+<span class="text-xs text-stone-400 font-normal">in active window</span>
+</div>
+<p class="text-xs text-stone-500 pl-4">
+              30 proposals submitted · Last active 21 days ago
+            </p>
+</div>
+<span class="text-[11px] font-medium text-stone-400 bg-white border border-stone-200 px-2 py-0.5 rounded shadow-2xs">
+            Past 12 Weeks
+          </span>
+</div>
+<!-- Activity Sparkline Histogram -->
+<div class="pt-2">
+<div aria-label="Activity frequency chart" class="h-14 flex items-end gap-1.5 sm:gap-2 px-1">
+<!-- Histogram Bars with proportional values -->
+<div class="flex-1 bg-forest-500/35 rounded-t-sm h-[20%] bar-item" title="Week 1: Low activity"></div>
+<div class="flex-1 bg-forest-500/50 rounded-t-sm h-[32%] bar-item" title="Week 2"></div>
+<div class="flex-1 bg-forest-500/25 rounded-t-sm h-[14%] bar-item" title="Week 3"></div>
+<div class="flex-1 bg-forest-500/30 rounded-t-sm h-[18%] bar-item" title="Week 4"></div>
+<div class="flex-1 bg-forest-500/25 rounded-t-sm h-[14%] bar-item" title="Week 5"></div>
+<div class="flex-1 bg-forest-500/20 rounded-t-sm h-[10%] bar-item" title="Week 6"></div>
+<div class="flex-1 bg-forest-500/25 rounded-t-sm h-[14%] bar-item" title="Week 7"></div>
+<div class="flex-1 bg-forest-500/60 rounded-t-sm h-[48%] bar-item" title="Week 8"></div>
+<div class="flex-1 bg-forest-500/70 rounded-t-sm h-[56%] bar-item" title="Week 9"></div>
+<div class="flex-1 bg-forest-500/85 rounded-t-sm h-[78%] bar-item" title="Week 10"></div>
+<div class="flex-1 bg-forest-600 rounded-t-sm h-[100%] bar-item" title="Week 11: Peak activity"></div>
+<div class="flex-1 bg-forest-500/55 rounded-t-sm h-[40%] bar-item" title="Week 12"></div>
+<div class="flex-1 bg-forest-500/40 rounded-t-sm h-[26%] bar-item" title="Week 13"></div>
+<div class="flex-1 bg-forest-500/60 rounded-t-sm h-[50%] bar-item" title="Week 14"></div>
+<div class="flex-1 bg-forest-500/50 rounded-t-sm h-[38%] bar-item" title="Week 15"></div>
+<div class="flex-1 bg-forest-500/45 rounded-t-sm h-[34%] bar-item" title="Week 16"></div>
+</div>
+<div class="flex justify-between text-[10px] text-stone-400 mt-1 px-1">
+<span>Earlier</span>
+<span>Peak Velocity</span>
+<span>Recent</span>
+</div>
+</div>
+</section>
+<!-- END: ActivityAndImpactSection -->
+<!-- BEGIN: StreamlinedConnections -->
+<!-- Cohesive social presence bar -->
+<section class="flex flex-wrap items-center gap-2 pt-1" data-purpose="social-links">
+<a class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/80 transition-all text-xs text-stone-700" href="#x">
+<svg class="w-3.5 h-3.5 text-stone-900" fill="currentColor" viewbox="0 0 24 24">
+<path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 24.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+</svg>
+<span class="font-medium">1.1K</span>
+</a>
+<a class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/80 transition-all text-xs text-stone-700" href="#github">
+<svg class="w-3.5 h-3.5 text-stone-900" fill="currentColor" viewbox="0 0 24 24">
+<path clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" fill-rule="evenodd"></path>
+</svg>
+<span class="font-medium">GitHub</span>
+</a>
+<a class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/80 transition-all text-xs text-stone-700" href="#linkedin">
+<svg class="w-3.5 h-3.5 text-[#0A66C2]" fill="currentColor" viewbox="0 0 24 24">
+<path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"></path>
+</svg>
+<span class="font-medium">LinkedIn</span>
+<span class="text-stone-400 text-[11px] border-l border-stone-200 pl-1.5">4.8K</span>
+</a>
+</section>
+<!-- END: StreamlinedConnections -->
+</div>
+<!-- BEGIN: CardFooter -->
+<!-- Calm grounding bottom bar with seamless direct link -->
+<footer class="bg-stone-50/80 border-t border-stone-150 px-6 sm:px-7 py-3.5 flex items-center justify-between text-xs" data-purpose="profile-footer">
+<div class="flex items-center gap-2 text-stone-500">
+<svg class="w-4 h-4 text-stone-400" fill="none" stroke="currentColor" stroke-width="1.8" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="10"></circle>
+<line x1="2" x2="22" y1="12" y2="12"></line>
+<path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+</svg>
+<span class="font-medium text-stone-600">Geo Profile</span>
+</div>
+<a class="inline-flex items-center gap-1 font-semibold text-rose-900 hover:text-rose-700 transition-colors py-1 group" href="#open-profile">
+<span>Open profile</span>
+<svg class="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<path d="M7 17L17 7M17 7H7M17 7V17" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</a>
+</footer>
+<!-- END: CardFooter -->
+</main>
+<!-- END: ProfileCardContainer -->
+</body></html>

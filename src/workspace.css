@@ -2079,7 +2079,7 @@ a:focus-visible {
   gap: 13px;
   padding-right: 24px;
 }
-.person-heading > .avatar {
+.person-avatar > .avatar {
   width: 44px;
   height: 44px;
   border-radius: 12px;
@@ -2511,7 +2511,7 @@ textarea::placeholder {
   .person-heading strong {
     font-size: var(--type-body);
   }
-  .person-heading > .avatar {
+  .person-avatar > .avatar {
     width: 34px;
     height: 36px;
     border-radius: 10px;
@@ -2876,7 +2876,7 @@ textarea::placeholder {
   .person-card {
     padding: 20px 18px 0;
   }
-  .person-heading > .avatar {
+  .person-avatar > .avatar {
     width: 42px;
     height: 43px;
     border-radius: 13px;
@@ -2960,7 +2960,7 @@ textarea::placeholder {
     padding: 16px;
     gap: 12px;
   }
-  .is-list .person-heading > .avatar {
+  .is-list .person-avatar > .avatar {
     width: 33px;
     height: 35px;
   }

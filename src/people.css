@@ -1,87 +1,90 @@
-/* People directory cards, in the contributor-card style from code.html: a white card
- * with a rounded avatar, warm chips, a follower matrix and a sage activity sparkline.
+/* People directory cards, in the profile-card style from code.html: a white card with
+ * a status-dotted avatar, a topic pill, a quiet bio panel, labelled space and skill
+ * groups, an activity panel with a forest sparkline, social chips and a footer bar.
  * Scoped to the grid view's cards, so the list layout, filters and pagination keep
  * their own rules. Loaded after refinement.css. */
 .people-grid:not(.is-list) .person-card {
   --pc-surface: #fff;
-  --pc-border: #e7e4dc;
-  --pc-border-soft: #f0eee8;
-  --pc-border-hover: #d5d0c3;
-  --pc-ink: #1b1e22;
-  --pc-subtle: #636b74;
-  --pc-muted: #8f97a0;
-  --pc-chip: #f8f7f3;
+  --pc-border: #e7e5e4;
+  --pc-border-soft: #efedeb;
+  --pc-border-hover: #d6d3d1;
+  --pc-ink: #1c1917;
+  --pc-text: #44403c;
+  --pc-subtle: #78716c;
+  --pc-muted: #a8a29e;
+  --pc-wash: #fafaf9;
+  --pc-chip: #f5f5f4;
   --pc-rose: #8c324e;
   --pc-rose-hover: #73263e;
-  --pc-sage: #517f62;
-  --pc-sage-hover: #3d654c;
+  --pc-forest: #4e8568;
+  --pc-forest-strong: #3e6f55;
+  --pc-forest-deep: #325844;
+  --pc-pad: 24px;
   --pc-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  padding: 20px;
-  border: 1px solid var(--pc-border);
-  border-radius: 12px;
+  gap: 18px;
+  padding: var(--pc-pad) var(--pc-pad) 0;
+  border: 1px solid color-mix(in srgb, var(--pc-border) 80%, transparent);
+  border-radius: 16px;
   background: var(--pc-surface);
-  box-shadow:
-    0 1px 3px rgb(27 30 34 / 4%),
-    0 4px 12px rgb(27 30 34 / 2%);
+  overflow: hidden;
+  box-shadow: 0 4px 24px -4px rgb(0 0 0 / 6%);
   transition:
     transform 0.22s var(--pc-ease),
     box-shadow 0.22s var(--pc-ease),
     border-color 0.22s ease;
 }
 .people-grid:not(.is-list) .person-card:hover {
-  transform: translateY(-2.5px);
+  transform: translateY(-2px);
   border-color: var(--pc-border-hover);
-  box-shadow:
-    0 6px 20px rgb(27 30 34 / 8%),
-    0 2px 6px rgb(27 30 34 / 4%);
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 10%);
 }
 .people-grid:not(.is-list) .person-card.is-comparing {
   border-color: var(--pc-rose);
   box-shadow: 0 0 0 1px var(--pc-rose);
 }
 
-/* Header: avatar, name, topic and the compare button */
+/* Header: avatar with its status dot, name and topic pill, headline, compare button */
 .people-grid:not(.is-list) .person-card .person-heading {
-  gap: 12px;
+  gap: 14px;
+  padding-right: 40px;
 }
-.people-grid:not(.is-list) .person-card .person-heading .avatar {
-  width: 48px;
-  height: 48px;
-  flex: 0 0 48px;
+.people-grid:not(.is-list) .person-card .person-avatar .avatar {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border: 0;
   border-radius: 12px;
-  border: 1px solid var(--pc-border);
-  font-size: 13px;
+  font-size: 14px;
+  box-shadow:
+    0 0 0 1px var(--pc-border),
+    0 1px 2px rgb(0 0 0 / 5%);
 }
-.people-grid:not(.is-list) .person-card .person-heading strong {
-  font-size: 15px;
+.people-grid:not(.is-list) .person-card .person-name strong {
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.35;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   color: var(--pc-ink);
 }
-.people-grid:not(.is-list) .person-card .topic-tag,
-.people-grid:not(.is-list) .person-card .identity-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.people-grid:not(.is-list) .person-card .person-headline,
+.people-grid:not(.is-list) .person-card .person-heading .identity-label {
+  display: block;
+  max-width: 100%;
   margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--pc-subtle);
 }
-.people-grid:not(.is-list) .person-card .topic-tag i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--topic, var(--pc-muted));
-}
 .people-grid:not(.is-list) .person-compare {
-  top: 20px;
-  right: 20px;
-  width: 28px;
-  height: 28px;
+  top: var(--pc-pad);
+  right: var(--pc-pad);
+  width: 32px;
+  height: 32px;
   border: 1px solid var(--pc-border);
-  border-radius: 8px;
+  border-radius: 50%;
   color: var(--pc-subtle);
   background: var(--pc-surface);
   transition:
@@ -89,113 +92,499 @@
     border-color 0.15s,
     background 0.15s;
 }
-.people-grid:not(.is-list) .person-compare:not(:disabled):hover {
+.people-grid:not(.is-list)
+  .person-compare:not(:disabled):not([aria-pressed="true"]):hover {
   color: var(--pc-ink);
-  border-color: color-mix(in srgb, var(--pc-ink) 30%, transparent);
-  background: #faf9f5;
+  border-color: var(--pc-muted);
+  background: var(--pc-wash);
 }
-.people-grid:not(.is-list) .person-card .person-open > p {
-  margin: 16px 0;
-  min-height: 40px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: color-mix(in srgb, var(--pc-ink) 90%, transparent);
+.people-grid:not(.is-list) .person-compare[aria-pressed="true"] {
+  color: #fff;
+  border-color: var(--pc-rose);
+  background: var(--pc-rose);
 }
 
-/* Skill and space chips */
-.people-grid:not(.is-list) .person-card .person-skills {
-  gap: 8px;
-  margin-bottom: 16px;
-}
-.people-grid:not(.is-list) .person-card .person-skills button,
-.people-grid:not(.is-list) .person-card .person-spaces button,
-.people-grid:not(.is-list) .person-card .person-skills > span,
-.people-grid:not(.is-list) .person-card .person-spaces > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 8px;
-  border: 1px solid color-mix(in srgb, var(--pc-border) 60%, transparent);
-  border-radius: 6px;
-  font-size: 11px;
+/* Profile facts sit tight under the header, like a subtitle line */
+.people-grid:not(.is-list) .person-card > .profile-facts {
+  margin: -6px 0 0;
+  gap: 4px 12px;
+  font-size: 12px;
   color: var(--pc-subtle);
-  background: var(--pc-chip);
-  transition: border-color 0.15s;
 }
-.people-grid:not(.is-list) .person-card .person-skills button:hover,
-.people-grid:not(.is-list) .person-card .person-spaces button:hover {
-  border-color: var(--pc-border);
-  color: var(--pc-ink);
-}
-.people-grid:not(.is-list) .person-card .person-spaces {
-  gap: 8px;
-  margin-bottom: 16px;
-  font-size: 11px;
-}
-.people-grid:not(.is-list) .person-card .person-spaces i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-.people-grid:not(.is-list) .person-card .no-membership {
-  border-style: dashed;
+.people-grid:not(.is-list) .person-card > .profile-facts svg {
   color: var(--pc-muted);
 }
 
-/* Activity status pill */
-.people-grid:not(.is-list) .person-card > .activity-summary {
-  margin-top: auto;
-  padding: 0 0 16px;
+/* Bio panel, with the automatic status underneath */
+.people-grid:not(.is-list) .person-card .person-about {
+  padding: 14px;
+  border: 1px solid var(--pc-chip);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--pc-wash) 80%, transparent);
+}
+.people-grid:not(.is-list) .person-card .person-bio {
+  display: -webkit-box;
+  min-height: 3.2em;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--pc-text);
+}
+.people-grid:not(.is-list) .person-card .person-about .activity-summary {
+  margin: 10px 0 0;
+  padding: 0;
   border: 0;
 }
+.people-grid:not(.is-list) .person-card .activity-summary-line {
+  gap: 6px;
+  min-height: 24px;
+}
 .people-grid:not(.is-list) .person-card .activity-summary .auto-status {
-  padding: 4px 10px;
-  border: 1px solid #eadbce;
+  padding: 2px 8px;
+  border: 0;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
-  color: #876034;
-  background: #f5efe6;
+  line-height: 1.5;
+  color: #57534e;
+  background: rgb(231 229 228 / 60%);
 }
 .people-grid:not(.is-list) .person-card .activity-summary .auto-status > i {
   width: 6px;
   height: 6px;
-  background: #9e7341;
-}
-.people-grid:not(.is-list) .person-card .activity-summary .is-active {
-  color: #3d654c;
-  border-color: #d5e2d8;
-  background: #eef4ef;
-}
-.people-grid:not(.is-list) .person-card .activity-summary .is-active > i {
-  background: var(--pc-sage);
-}
-.people-grid:not(.is-list) .person-card .activity-summary .is-stale {
-  color: var(--pc-subtle);
-  border-color: var(--pc-border);
-  background: var(--pc-chip);
-}
-.people-grid:not(.is-list) .person-card .activity-summary .is-stale > i {
   background: var(--pc-muted);
 }
-.people-grid:not(.is-list) .person-card .activity-summary .activity-tag {
-  border-color: color-mix(in srgb, var(--pc-border) 60%, transparent);
-  background: var(--pc-chip);
+.people-grid:not(.is-list) .person-card .activity-summary .is-active {
+  color: var(--pc-forest-deep);
+  background: #f2f7f4;
+}
+.people-grid:not(.is-list) .person-card .activity-summary .is-active > i {
+  background: var(--pc-forest);
+}
+.people-grid:not(.is-list) .person-card .activity-summary .very-active {
+  background: #e1ede6;
+}
+.people-grid:not(.is-list) .person-card .activity-summary .is-inactive,
+.people-grid:not(.is-list) .person-card .activity-summary .less-active {
+  color: #7c5a2b;
+  background: #fbf4e6;
+}
+.people-grid:not(.is-list) .person-card .activity-summary .is-inactive > i,
+.people-grid:not(.is-list) .person-card .activity-summary .less-active > i {
+  background: #e3a92f;
+}
+.people-grid:not(.is-list) .person-card .activity-trend {
+  color: #7c5a2b;
+}
+.people-grid:not(.is-list) .person-card .activity-explain {
+  width: 24px;
+  height: 24px;
   border-radius: 6px;
+  color: var(--pc-muted);
+}
+.people-grid:not(.is-list) .person-card .activity-explain:hover {
+  color: var(--pc-forest-strong);
+  background: #f2f7f4;
+}
+.people-grid:not(.is-list) .person-card .activity-summary .activity-tags {
+  gap: 4px 6px;
+}
+.people-grid:not(.is-list) .person-card .activity-work-label {
+  color: var(--pc-subtle);
+}
+.people-grid:not(.is-list) .person-card .activity-summary .activity-tag {
+  padding: 1px 7px;
+  border: 1px solid var(--pc-border);
+  border-radius: 6px;
+  background: var(--pc-surface);
+  color: #57534e;
 }
 
-/* Headline (role · organisation) and profile facts from Geo */
-.people-grid:not(.is-list) .person-card .person-headline {
+/* Labelled groups: spaces as tinted chips, skills as quiet ones */
+.people-grid:not(.is-list) .person-card .person-group + .person-group {
+  margin-top: -6px;
+}
+.people-grid:not(.is-list) .person-card .person-label {
   display: block;
-  margin-top: 3px;
+  margin-bottom: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pc-muted);
+}
+.people-grid:not(.is-list) .person-card .person-spaces,
+.people-grid:not(.is-list) .person-card .person-skills {
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 0;
+  margin: 0;
+  overflow: visible;
+}
+.people-grid:not(.is-list) .person-card .person-spaces button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--space, #78716c) 22%, #fff);
+  border-radius: 8px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--pc-subtle);
+  color: color-mix(in srgb, var(--space, #78716c) 62%, #1c1917);
+  background: color-mix(in srgb, var(--space, #78716c) 8%, #fff);
+  transition: border-color 0.15s;
+}
+.people-grid:not(.is-list) .person-card .person-spaces button:hover {
+  border-color: color-mix(in srgb, var(--space, #78716c) 50%, #fff);
+}
+.people-grid:not(.is-list) .person-card .person-spaces button span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.people-grid:not(.is-list) .person-card .person-spaces i {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.people-grid:not(.is-list) .person-card .person-spaces > span {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #57534e;
+  background: var(--pc-chip);
+}
+.people-grid:not(.is-list) .person-card .person-spaces > .no-membership {
+  border: 1px dashed var(--pc-border-hover);
+  color: var(--pc-subtle);
+  background: none;
+}
+.people-grid:not(.is-list) .person-card .person-skills > button {
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #57534e;
+  background: var(--pc-chip);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.people-grid:not(.is-list) .person-card .person-skills > button:hover {
+  color: var(--pc-ink);
+  background: #eceae8;
+}
+.people-grid:not(.is-list) .person-card .person-skills > span {
+  align-self: center;
+  font-size: 11px;
+  color: var(--pc-subtle);
+}
+.people-grid:not(.is-list) .person-card > .person-review {
+  padding: 0;
+}
+
+/* Activity panel: count, window badge, history line and the sparkline */
+.people-grid:not(.is-list) .person-card > .person-activity {
+  display: block;
+  margin-top: auto;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--pc-border-soft);
+  border-radius: 12px;
+  font-size: 12px;
+  color: var(--pc-text);
+  background: color-mix(in srgb, var(--pc-wash) 50%, #fff);
+}
+.people-grid:not(.is-list) .person-card .person-activity-head {
+  align-items: flex-start;
+}
+.people-grid:not(.is-list) .person-card .person-actions {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-weight: 400;
+}
+.people-grid:not(.is-list) .person-card .person-actions i {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pc-border-hover);
+}
+.people-grid:not(.is-list) .person-card .person-actions i.has-events {
+  background: var(--pc-forest-strong);
+}
+.people-grid:not(.is-list) .person-card .person-actions strong {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--pc-ink);
+  font-variant-numeric: tabular-nums;
+}
+.people-grid:not(.is-list) .person-card .person-actions small {
+  font-size: 12px;
+  color: var(--pc-muted);
+}
+.people-grid:not(.is-list) .person-card .person-window {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border: 1px solid var(--pc-border);
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--pc-subtle);
+  background: var(--pc-surface);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 3%);
+}
+.people-grid:not(.is-list) .person-card .person-activity-meta {
+  display: block;
+  margin-top: 3px;
+  padding-left: 16px;
+  font-size: 12px;
+  color: var(--pc-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.people-grid:not(.is-list) .person-card .mini-rhythm {
+  height: 48px;
+  gap: 4px;
+  margin: 14px 0 0;
+  padding: 0 2px;
+}
+.people-grid:not(.is-list) .person-card .mini-rhythm > i {
+  border: 0;
+  border-radius: 2px 2px 0 0;
+  background: var(--pc-forest);
+  transition: background 0.2s ease;
+}
+.people-grid:not(.is-list) .person-card .mini-rhythm > i:hover {
+  background: var(--pc-forest-deep);
+}
+.people-grid:not(.is-list) .person-card .person-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+  padding: 0 2px;
+  font-size: 10px;
+  color: var(--pc-muted);
+}
+
+/* Public links: only the platforms the person actually lists */
+.people-grid:not(.is-list) .person-card > .person-links {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.person-links .curator-socials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.person-links .curator-socials a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid #e7e5e4;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  color: #44403c;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.person-links .curator-socials a:hover {
+  border-color: #d6d3d1;
+  background: color-mix(in srgb, #fafaf9 80%, transparent);
+}
+.person-links .curator-socials a svg {
+  flex: 0 0 auto;
+  color: #1c1917;
+}
+.person-links .curator-socials a[data-platform="linkedin"] svg {
+  color: #0a66c2;
+}
+.person-links .curator-socials a small {
+  padding-left: 7px;
+  border-left: 1px solid #e7e5e4;
+  font-size: 11px;
+  color: #a8a29e;
+  font-variant-numeric: tabular-nums;
+}
+/* With no text label (X), the follower count stands in for it. */
+.person-links .curator-socials a svg + small {
+  padding-left: 0;
+  border-left: 0;
+  font-size: 12px;
+  color: #44403c;
+}
+.person-links .socials-empty {
+  font-size: 12px;
+  color: #78716c;
+}
+
+/* Footer bar: the Geo profile and the profile link */
+.people-grid:not(.is-list) .person-card .person-footer {
+  margin: 0 calc(-1 * var(--pc-pad));
+  padding: 14px var(--pc-pad);
+  border-top: 1px solid var(--pc-border-soft);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--pc-wash) 80%, #fff);
+}
+.people-grid:not(.is-list) .person-card .person-footer .person-geo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #57534e;
+  transition: color 0.15s;
+}
+.people-grid:not(.is-list) .person-card .person-footer .person-geo-link svg {
+  color: var(--pc-muted);
+}
+.people-grid:not(.is-list) .person-card .person-footer .person-geo-link:hover {
+  color: var(--pc-ink);
+}
+.people-grid:not(.is-list) .person-card .person-footer > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 4px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pc-rose);
+  transition: color 0.15s;
+}
+.people-grid:not(.is-list) .person-card .person-footer > button:hover {
+  color: var(--pc-rose-hover);
+}
+.people-grid:not(.is-list) .person-card .person-footer > button svg {
+  transition: transform 0.15s ease-out;
+}
+.people-grid:not(.is-list) .person-card .person-footer > button:hover svg {
+  transform: translate(2px, -2px);
+}
+
+/* Pieces shared by both layouts */
+/* The heading is the open button's only child, so the generic row rule for a
+ * button's last span (space-between, 10px gap) must not reach it. */
+.curator-row.person-open > .person-heading {
+  justify-content: flex-start;
+  gap: 13px;
+}
+@media (max-width: 1350px) {
+  .curator-row.person-open > .person-heading {
+    gap: 10px;
+  }
+}
+.person-avatar {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+.person-status-dot {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+}
+.person-status-dot::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #a8a29e;
+}
+.person-status-dot.is-active::after {
+  background: #4e8568;
+}
+.person-status-dot.is-inactive::after {
+  background: #e3a92f;
+}
+.person-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.person-name strong {
+  min-width: 0;
   max-width: 100%;
 }
+.person-card .person-name .topic-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--topic, #78716c) 24%, #fff);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--topic, #78716c) 70%, #1c1917);
+  background: color-mix(in srgb, var(--topic, #78716c) 9%, #fff);
+}
+.person-card .person-name .topic-tag i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--topic, #78716c);
+}
+.person-activity-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.person-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+}
+.person-actions strong {
+  font-weight: inherit;
+}
+
+/* The list layout places the card's original pieces itself, so the grid view's
+ * wrappers step aside there and its extra labels stay hidden. */
+.people-grid.is-list .person-about,
+.people-grid.is-list .person-group {
+  display: contents;
+}
+.people-grid.is-list .person-bio,
+.people-grid.is-list .person-label,
+.people-grid.is-list .person-window,
+.people-grid.is-list .person-axis {
+  display: none;
+}
+.product-workspace .people-grid.is-list .person-actions {
+  font-weight: 650;
+  color: var(--accent);
+}
+
+/* Profile facts, also used on the profile page */
 .profile-facts {
   display: flex;
   flex-wrap: wrap;
@@ -223,171 +612,21 @@
   color: var(--pc-muted, var(--muted));
 }
 
-/* Public links: only the platforms the person actually lists */
-.people-grid:not(.is-list) .person-card > .person-links {
-  margin: 0;
-  padding: 12px 0 14px;
-  border-top: 1px solid color-mix(in srgb, var(--pc-border) 60%, transparent);
-}
-.person-links .curator-socials {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.person-links .curator-socials a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 9px;
-  border: 1px solid color-mix(in srgb, var(--pc-border) 70%, transparent);
-  border-radius: 6px;
-  background: var(--pc-chip);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--pc-ink);
-  transition:
-    border-color 0.15s,
-    color 0.15s;
-}
-.person-links .curator-socials a:hover {
-  border-color: var(--pc-border-hover);
-  color: var(--pc-rose);
-}
-.person-links .curator-socials a small {
-  font-size: 10px;
-  color: var(--pc-muted);
-  font-variant-numeric: tabular-nums;
-}
-.person-links .socials-empty {
-  font-size: 11px;
-  color: var(--pc-muted);
-}
-.people-grid:not(.is-list) .person-card .person-counts {
-  margin-left: 14px;
-  font-size: 11px;
-  color: var(--pc-subtle);
-  font-variant-numeric: tabular-nums;
-}
-.people-grid:not(.is-list) .person-card .person-footer .person-geo-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--pc-muted);
-  transition: color 0.15s;
-}
-.people-grid:not(.is-list) .person-card .person-footer .person-geo-link:hover {
-  color: var(--pc-ink);
-}
-
-/* Actions, recency and the sparkline */
-.people-grid:not(.is-list) .person-card > .person-activity {
-  gap: 4px;
-  padding: 12px 0 0;
-  border-top: 1px solid color-mix(in srgb, var(--pc-border) 60%, transparent);
-  font-size: 12px;
-  color: var(--pc-ink);
-}
-.people-grid:not(.is-list) .person-card .person-activity > span:first-child {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.people-grid:not(.is-list) .person-card .person-activity > span:first-child i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--pc-muted);
-}
-.product-workspace
-  .person-card
-  .person-activity
-  > span:first-child
-  i.has-events {
-  background: var(--pc-rose);
-}
-.people-grid:not(.is-list)
-  .person-card
-  .person-activity
-  > span:first-child
-  small {
-  font-weight: 400;
-  color: var(--pc-subtle);
-}
-.people-grid:not(.is-list) .person-card .person-activity > span:nth-child(2) {
-  margin-left: 14px;
-  font-size: 11px;
-  color: var(--pc-subtle);
-}
-.people-grid:not(.is-list) .person-card .mini-rhythm {
-  height: 32px;
-  gap: 6px;
-  margin: 10px 0 4px;
-}
-.people-grid:not(.is-list) .person-card .mini-rhythm > i {
-  border-radius: 2px 2px 0 0;
-  background: var(--pc-sage);
-  transform-origin: bottom center;
-  transition:
-    transform 0.15s ease,
-    background 0.15s ease;
-}
-.people-grid:not(.is-list) .person-card .mini-rhythm > i:hover {
-  transform: scaleY(1.12);
-  background: var(--pc-sage-hover);
-}
-
-/* Footer: social links and the profile link */
-.people-grid:not(.is-list) .person-card .person-footer {
-  margin: 16px 0 0;
-  padding: 14px 0 0;
-  border-top: 1px solid color-mix(in srgb, var(--pc-border) 60%, transparent);
-  background: none;
-}
-.people-grid:not(.is-list) .person-card .person-footer .curator-socials a {
-  color: var(--pc-muted);
-  transition: color 0.15s;
-}
-.people-grid:not(.is-list)
-  .person-card
-  .person-footer
-  .curator-socials
-  a:hover {
-  color: var(--pc-ink);
-}
-.people-grid:not(.is-list) .person-card .person-footer > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--pc-rose);
-  transition: color 0.15s;
-}
-.people-grid:not(.is-list) .person-card .person-footer > button:hover {
-  color: var(--pc-rose-hover);
-}
-.people-grid:not(.is-list) .person-card .person-footer > button svg {
-  transition: transform 0.18s ease-out;
-}
-.people-grid:not(.is-list) .person-card .person-footer > button:hover svg {
-  transform: translate(2px, -2px);
-}
-
 @media (max-width: 640px) {
   .people-grid:not(.is-list) .person-card {
-    padding: 16px;
+    --pc-pad: 18px;
+    gap: 16px;
   }
-  .people-grid:not(.is-list) .person-compare {
-    top: 16px;
-    right: 16px;
+  .people-grid:not(.is-list) .person-card .person-avatar .avatar {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
   }
-  .people-grid:not(.is-list) .person-card .person-heading .avatar {
-    width: 42px;
-    height: 42px;
-    flex: 0 0 42px;
+  .people-grid:not(.is-list) .person-card .person-about {
+    padding: 12px;
+  }
+  .people-grid:not(.is-list) .person-card > .person-activity {
+    padding: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -397,7 +636,6 @@
     transition: none;
   }
   .people-grid:not(.is-list) .person-card:hover,
-  .people-grid:not(.is-list) .person-card .mini-rhythm > i:hover,
   .people-grid:not(.is-list) .person-card .person-footer > button:hover svg {
     transform: none;
   }

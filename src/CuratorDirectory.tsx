@@ -1,6 +1,6 @@
 import ActivityTags from "./ActivityTags";
 import { activityTags, ACTIVITY_TAGS } from "../shared/activity-tags";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -650,7 +650,18 @@ export default function CuratorDirectory({
             head = headline(c),
             roles = rolesOf(c),
             stances = positions(all).length,
-            proposals = all.filter((e) => e.kind === "proposal").length;
+            proposals = all.filter((e) => e.kind === "proposal").length,
+            topic = c.profileContext?.topic,
+            status = statusFor(c),
+            counts = [
+              proposals
+                ? `${proposals} proposal${proposals === 1 ? "" : "s"}`
+                : "",
+              roles.debates
+                ? `${roles.debates} debate${roles.debates === 1 ? "" : "s"}`
+                : "",
+              stances ? `${stances} position${stances === 1 ? "" : "s"}` : "",
+            ].filter(Boolean);
           return (
             <article
               className={`person-card ${compare.includes(c.id) ? "is-comparing" : ""}`}
@@ -670,9 +681,18 @@ export default function CuratorDirectory({
                 onClick={() => onOpen(c.id)}
               >
                 <span className="person-heading">
-                  <Avatar curator={c} />
+                  <span className="person-avatar">
+                    <Avatar curator={c} />
+                    <i
+                      className={`person-status-dot is-${status}`}
+                      aria-hidden="true"
+                    />
+                  </span>
                   <span>
-                    <strong>{c.name}</strong>
+                    <span className="person-name">
+                      <strong>{c.name}</strong>
+                      {topic && <TopicTag curator={c} />}
+                    </span>
                     {head.text ? (
                       <span
                         className="person-headline"
@@ -681,52 +701,66 @@ export default function CuratorDirectory({
                         {head.text}
                       </span>
                     ) : (
-                      <TopicTag curator={c} />
+                      !topic && <TopicTag curator={c} />
                     )}
                   </span>
                 </span>
-                <p>
-                  {c.description ||
-                    "No biography is available in this source profile."}
-                </p>
               </button>
               <ProfileFacts
                 curator={c}
                 firstObserved={firstObserved.get(c.id) ?? null}
                 compact
-                withHeadline={!head.text}
+                withHeadline={false}
                 debates={roles.debates}
                 spaceEditor={roles.editor}
               />
-              <div className="person-skills">
-                {[...new Set(c.skills)].slice(0, 3).map((s) => (
-                  <button
-                    key={s}
-                    title={`Find curators with ${s}`}
-                    onClick={() => set("skill", s)}
-                  >
-                    {s}
-                  </button>
-                ))}
-                {c.skills.length > 3 && <span>+{c.skills.length - 3}</span>}
+              <div className="person-about">
+                <p className="person-bio">
+                  {c.description ||
+                    "No biography is available in this source profile."}
+                </p>
+                <ActivityTags curator={c} events={all} snapshot={snapshot} />
               </div>
-              <div className="person-spaces">
-                {spaces.slice(0, 2).map((s) => (
-                  <button key={s!.id} onClick={() => set("space", s!.id)}>
-                    <i style={{ background: s!.color }} />
-                    {s!.name}
-                  </button>
-                ))}
-                {context.spaces.size > 2 && (
-                  <span>+{context.spaces.size - 2}</span>
-                )}
-                {!context.spaces.size && (
-                  <span className="no-membership">
-                    Membership not established
-                  </span>
-                )}
-              </div>
-              <ActivityTags curator={c} events={all} snapshot={snapshot} />
+              <section className="person-group" aria-label="Spaces">
+                <span className="person-label">Spaces</span>
+                <div className="person-spaces">
+                  {spaces.slice(0, 2).map((s) => (
+                    <button
+                      key={s!.id}
+                      style={{ "--space": s!.color } as CSSProperties}
+                      onClick={() => set("space", s!.id)}
+                    >
+                      <i style={{ background: s!.color }} />
+                      <span>{s!.name}</span>
+                    </button>
+                  ))}
+                  {context.spaces.size > 2 && (
+                    <span>+{context.spaces.size - 2} spaces</span>
+                  )}
+                  {!context.spaces.size && (
+                    <span className="no-membership">
+                      Membership not established
+                    </span>
+                  )}
+                </div>
+              </section>
+              {!!c.skills.length && (
+                <section className="person-group" aria-label="Skills">
+                  <span className="person-label">Skills</span>
+                  <div className="person-skills">
+                    {[...new Set(c.skills)].slice(0, 3).map((s) => (
+                      <button
+                        key={s}
+                        title={`Find curators with ${s}`}
+                        onClick={() => set("skill", s)}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                    {c.skills.length > 3 && <span>+{c.skills.length - 3}</span>}
+                  </div>
+                </section>
+              )}
               {editor && (
                 <div className="person-review">
                   <QuickAssessment
@@ -750,38 +784,39 @@ export default function CuratorDirectory({
                 />
               </div>
               <div className="person-activity">
-                <span>
-                  <i className={context.events.length ? "has-events" : ""} />
-                  {context.events.length.toLocaleString()} actions{" "}
-                  <small>in window</small>
-                </span>
-                <span>Last contribution {ago(context.last)}</span>
-                {(roles.debates > 0 || stances > 0 || proposals > 0) && (
-                  <span
-                    className="person-counts"
-                    title="Across all available history in the source snapshot; positions are the latest agree/disagree per claim"
-                  >
-                    {[
-                      roles.debates
-                        ? `${roles.debates} debate${roles.debates === 1 ? "" : "s"}`
-                        : "",
-                      stances
-                        ? `${stances} position${stances === 1 ? "" : "s"}`
-                        : "",
-                      proposals
-                        ? `${proposals} proposal${proposals === 1 ? "" : "s"}`
-                        : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+                <div className="person-activity-head">
+                  <span className="person-actions">
+                    <i className={context.events.length ? "has-events" : ""} />
+                    <strong>
+                      {context.events.length.toLocaleString()} actions
+                    </strong>{" "}
+                    <small>in window</small>
                   </span>
-                )}
+                  <span className="person-window">
+                    {days ? `Past ${days} days` : "All history"}
+                  </span>
+                </div>
+                <span className="person-activity-meta">
+                  {counts.length > 0 && (
+                    <span
+                      className="person-counts"
+                      title="Across all available history in the source snapshot; positions are the latest agree/disagree per claim"
+                    >
+                      {counts.join(" · ")} ·{" "}
+                    </span>
+                  )}
+                  Last contribution {ago(context.last)}
+                </span>
                 <ActivityRibbon
                   events={context.events}
                   days={days}
                   asOf={snapshotTime(snapshot)}
                   compact
                 />
+                <span className="person-axis" aria-hidden="true">
+                  <span>Earlier</span>
+                  <span>Recent</span>
+                </span>
               </div>
               <div className="person-footer">
                 <a
@@ -792,7 +827,7 @@ export default function CuratorDirectory({
                   title="Open the personal space in Geo"
                   hidden={!c.accountIds.length}
                 >
-                  <Globe2 size={13} /> Geo profile
+                  <Globe2 size={15} /> Geo profile
                 </a>
                 <button onClick={() => onOpen(c.id)}>
                   Open profile
