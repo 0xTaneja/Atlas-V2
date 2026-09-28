@@ -42,7 +42,7 @@ export function PlatformIcon({ platform, size = 14 }: { platform: string; size?:
     case "x":
       return (
         <svg {...props}>
-          <path d="M18.9 2H22l-6.77 7.74L23.2 22h-6.27l-4.9-7.45L5.5 22H2.4l7.24-8.28L1.8 2h6.43l4.42 6.77L18.9 2Z" />
+          <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z" />
         </svg>
       );
     case "github":
@@ -194,13 +194,15 @@ export function SocialLinks({
         <a
           href={link.url}
           key={link.platform}
+          data-platform={link.platform}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`${link.label} profile for ${curator.name}`}
           title={`${link.url}${link.followers != null ? ` · ${link.followers.toLocaleString()} followers in the imported Atlas snapshot` : ""}`}
         >
           <PlatformIcon platform={link.platform} size={compact ? 13 : 14} />
-          {!compact && <span>{link.label}</span>}
+          {/* X's mark is its name, so a text label would just repeat the letter. */}
+          {!compact && link.platform !== "x" && <span>{link.label}</span>}
           {!compact && link.followers != null && (
             <small>{compactCount(link.followers)}</small>
           )}
