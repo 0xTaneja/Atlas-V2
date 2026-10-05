@@ -14,6 +14,8 @@ export const VISIT_PAGES = new Set([
   "spaces",
   "season-1",
   "season-2",
+  "geo-contributors",
+  "debates",
   "map",
   "curator",
   "proposals",

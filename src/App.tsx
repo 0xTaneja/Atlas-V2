@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
+  BadgeCheck,
   Check,
   ChevronRight,
   Clock3,
@@ -14,6 +15,7 @@ import {
   List,
   Loader2,
   LockKeyhole,
+  MessageSquareQuote,
   PanelLeft,
   Pin,
   Plus,
@@ -47,7 +49,9 @@ import CuratorDirectory from "./CuratorDirectory";
 import ContributionStory from "./ContributionStory";
 import ProfilePage, { type ProfileTab } from "./ProfilePage";
 import GlobeMap from "./GlobeMap";
+import DebatesPage from "./DebatesPage";
 import { recordVisit } from "./visits";
+import type { PeopleGroup } from "../shared/seasons";
 import { matchesCurator } from "../shared/curator-context";
 import TraceDialog from "./TraceDialog";
 import InfiniteScroll from "./InfiniteScroll";
@@ -83,6 +87,8 @@ type View =
   | "trace"
   | "season-1"
   | "season-2"
+  | "geo-contributors"
+  | "debates"
   | "map"
   | "spaces"
   | "proposals"
@@ -94,6 +100,8 @@ const viewTitle: Record<View, string> = {
   trace: "Curator reviews",
   "season-1": "Season 1 curators",
   "season-2": "Season 2 curators",
+  "geo-contributors": "Geo contributors",
+  debates: "Debates",
   map: "Map",
   changes: "What changed?",
   governance: "Governance",
@@ -103,10 +111,12 @@ const viewTitle: Record<View, string> = {
   reports: "Team assessments",
 };
 const viewDescription: Partial<Record<View, string>> = {
-  "season-1":
-    "People who joined Geo before 15 August 2026, plus space editors and the Geo team.",
-  "season-2":
-    "People who joined Geo from 15 August 2026, plus space editors and the Geo team.",
+  "season-1": "Curators who joined Geo before 15 August 2026.",
+  "season-2": "Curators who joined Geo from 15 August 2026.",
+  "geo-contributors":
+    "People on Geo's own team: the public Geo team list, plus assigned Geo roles for signed-in editors.",
+  debates:
+    "Every recorded Geo debate: who took part, their stance, and how the claim is voted.",
   map: "Curators placed by the location on their Geo profile.",
   spaces: "Canonical spaces and dataset commons, and the people sustaining them.",
   reports: "Classify, rate and flag people in one line each; open a profile for notes and sources.",
@@ -123,6 +133,13 @@ const routeView = (route: string): View | null =>
   (Object.hasOwn(viewTitle, route) ? (route as View) : null);
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
+/** The three people pages and the group each one shows. */
+const PEOPLE_GROUPS: Partial<Record<View, PeopleGroup>> = {
+  "season-1": "s1",
+  "season-2": "s2",
+  "geo-contributors": "geo",
+};
+const PEOPLE_VIEWS = new Set<View>(Object.keys(PEOPLE_GROUPS) as View[]);
 
 export default function App() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null),
@@ -630,7 +647,7 @@ export default function App() {
     } else if (id !== "unattributed") openDetail("space", id);
   };
   const navigate = (v: View) => {
-    if (v === "season-1" || v === "season-2") {
+    if (PEOPLE_VIEWS.has(v)) {
       setDirectorySkill("");
       setDirectorySpace("");
     }
@@ -900,6 +917,8 @@ export default function App() {
                 ["activity", List, "Activity"],
                 ["season-1", Users, "Season 1 curators"],
                 ["season-2", UserPlus, "Season 2 curators"],
+                ["geo-contributors", BadgeCheck, "Geo contributors"],
+                ["debates", MessageSquareQuote, "Debates"],
                 ["map", Globe2, "Map"],
                 ["changes", Compass, "What changed?"],
                 ["governance", FileText, "Governance"],
@@ -931,7 +950,7 @@ export default function App() {
                     key={space.id}
                     className={directorySpace === space.id ? "active" : ""}
                     onClick={() => {
-                      navigate(view === "season-2" ? "season-2" : "season-1");
+                      navigate(PEOPLE_VIEWS.has(view) ? view : "season-1");
                       setDirectorySpace(space.id);
                       setDirectoryRequest((n) => n + 1);
                     }}
@@ -1311,7 +1330,7 @@ export default function App() {
                   </button>
                 </Empty>
               )}
-              {(view === "season-1" || view === "season-2") && (
+              {PEOPLE_VIEWS.has(view) && (
                 <CuratorDirectory
                   key={`${view}:${directoryRequest}`}
                   snapshot={snapshot}
@@ -1319,7 +1338,7 @@ export default function App() {
                   annotations={editor ? annotations : []}
                   editor={editor}
                   canEdit={canEdit}
-                  season={view === "season-2" ? "s2" : "s1"}
+                  group={PEOPLE_GROUPS[view]}
                   initialSkill={directorySkill}
                   initialSpace={directorySpace}
                   days={days}
@@ -1330,6 +1349,15 @@ export default function App() {
                   }}
                   onQuickSave={quickSaved}
                   onConflict={quickConflict}
+                />
+              )}
+              {view === "debates" && (
+                <DebatesPage
+                  snapshot={snapshot}
+                  days={days}
+                  onOpen={openCurator}
+                  onSpace={(id) => openDetail("space", id)}
+                  onSource={(event) => setSource({ event })}
                 />
               )}
               {view === "map" && (

@@ -111,6 +111,9 @@ export interface Debate {
   }[];
   videoId?: string;
   transcriptId?: string;
+  /** Current positions on the debated claim, read from Geo during sync: one
+   * latest agree or disagree per voter; withdrawn votes are not counted. */
+  votes?: { agree: number; disagree: number };
 }
 export interface Space {
   id: string;

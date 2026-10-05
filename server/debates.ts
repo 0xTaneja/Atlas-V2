@@ -69,6 +69,48 @@ export function debateEvents(debate: Debate): Activity[] {
     attribution: "source",
   }));
 }
+interface VoteNode {
+  objectId: string;
+  voterId: string;
+  vote: number;
+}
+/** Current positions per claim from vote rows ordered newest first: the first
+ * row per voter is their latest vote, and only agree (0) or disagree (1) counts. */
+export function tallyVotes(nodes: VoteNode[]) {
+  const seen = new Set<string>();
+  const tallies = new Map<string, { agree: number; disagree: number }>();
+  for (const n of nodes) {
+    const key = `${n.objectId}:${n.voterId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const t = tallies.get(n.objectId) ?? { agree: 0, disagree: 0 };
+    if (n.vote === 0) t.agree++;
+    else if (n.vote === 1) t.disagree++;
+    tallies.set(n.objectId, t);
+  }
+  return tallies;
+}
+const VOTE_BATCH = 20;
+/** Positions on the debated claims, twenty claims per request, verified on
+ * 2026-10-05 to accept a list of object ids. A claim with more than five pages
+ * of votes keeps its partial tally and is reported as such. */
+export async function debateVotes(claimIds: string[]) {
+  const tallies = new Map<string, { agree: number; disagree: number }>();
+  let partial = 0;
+  for (let i = 0; i < claimIds.length; i += VOTE_BATCH) {
+    const ids = claimIds.slice(i, i + VOTE_BATCH);
+    const r = await paginate<VoteNode>(
+      `query AtlasDebateVotes($ids: [UUID!]!, $after: Cursor) { votesConnection(first: 500, after: $after, filter: {objectId: {in: $ids}, voteKind: {is: 1}}, orderBy: CREATED_AT_DESC) { ${PAGE} nodes { objectId voterId vote } } }`,
+      "votesConnection",
+      { ids },
+      5,
+    );
+    if (!r.complete) partial++;
+    for (const [claim, t] of tallyVotes(r.nodes)) tallies.set(claim, t);
+    for (const id of ids) if (!tallies.has(id)) tallies.set(id, { agree: 0, disagree: 0 });
+  }
+  return { tallies, partial };
+}
 /** Every Geo debate (a few hundred at most), with participants verified as
  * personal spaces so a claim or organisation can never become a debater. */
 export async function syncDebates(snapshot: Snapshot) {
@@ -102,6 +144,21 @@ export async function syncDebates(snapshot: Snapshot) {
     .map((row) => mapDebate(row, personal))
     .filter((d): d is Debate => !!d);
   const known = new Map((snapshot.debates ?? []).map((d) => [d.id, d]));
+  // Positions on each debated claim; a failure keeps the previous tallies.
+  let voteNote = "";
+  try {
+    const claimIds = [...new Set(debates.map((d) => d.claimId).filter((id): id is string => !!id))];
+    const { tallies, partial } = await debateVotes(claimIds);
+    for (const d of debates)
+      if (d.claimId && tallies.has(d.claimId)) d.votes = tallies.get(d.claimId);
+    voteNote = `Positions on ${tallies.size} debated claims were read from Geo${partial ? `; ${partial} batches were cut at five pages of votes` : ""}.`;
+  } catch (e) {
+    for (const d of debates) {
+      const previous = known.get(d.id)?.votes;
+      if (previous) d.votes = previous;
+    }
+    voteNote = `Positions on the debated claims could not be refreshed (${(e as Error).message}); earlier tallies are kept.`;
+  }
   for (const d of debates) known.set(d.id, d);
   snapshot.debates = [...known.values()].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
@@ -124,6 +181,6 @@ export async function syncDebates(snapshot: Snapshot) {
   snapshot.coverage.push({
     source: "Debates",
     state: r.complete ? "complete" : "partial",
-    detail: `${debates.length} debate records read from Geo with ${events.length} verified participant relationships. Each participant's involvement is a Debate contribution dated by the debate record, with their recorded stance where Geo lists one. The account that published the record is not treated as a participant.`,
+    detail: `${debates.length} debate records read from Geo with ${events.length} verified participant relationships. Each participant's involvement is a Debate contribution dated by the debate record, with their recorded stance where Geo lists one. The account that published the record is not treated as a participant. ${voteNote}`,
   });
 }

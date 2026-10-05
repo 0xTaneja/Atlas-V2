@@ -10,6 +10,8 @@ const routes = [
   ["activity", "Activity"],
   ["season-1", "Season 1 curators"],
   ["season-2", "Season 2 curators"],
+  ["geo-contributors", "Geo contributors"],
+  ["debates", "Debates"],
   ["map", "Map"],
   ["changes", "What changed?"],
   ["governance", "Governance"],

@@ -42,7 +42,14 @@ import {
   TopicTag,
 } from "./CuratorContext";
 import QuickAssessment from "./QuickAssessment";
-import { inSeason, joinedAt, seasonOf, type Season } from "../shared/seasons";
+import {
+  GROUP_LABELS,
+  inGroup,
+  joinedAt,
+  peopleGroup,
+  type PeopleGroup,
+} from "../shared/seasons";
+import { lastDebateAt } from "../shared/debates";
 import { headline, publicLinks } from "../shared/profile-links";
 import {
   communityRoles,
@@ -78,7 +85,7 @@ export default function CuratorDirectory({
   annotations,
   editor,
   canEdit = false,
-  season,
+  group,
   initialSkill = "",
   initialSpace = "",
   days = 90,
@@ -93,8 +100,8 @@ export default function CuratorDirectory({
   editor: boolean;
   /** Private assessments loaded and the database ready: quick saves are allowed. */
   canEdit?: boolean;
-  /** Season page: people who joined in that season, plus editors and the Geo team. */
-  season?: Season;
+  /** Which people page this is: a curator season, or Geo's own contributors. */
+  group?: PeopleGroup;
   initialSkill?: string;
   initialSpace?: string;
   days?: number;
@@ -178,11 +185,10 @@ export default function CuratorDirectory({
       })
         .filter(
           (c) =>
-            !season ||
-            inSeason(
+            !group ||
+            inGroup(
               c,
-              season,
-              snapshot,
+              group,
               firstObserved.get(c.id) ?? null,
               byAnnotation.get(c.id),
             ),
@@ -225,7 +231,7 @@ export default function CuratorDirectory({
       period,
       activityTag,
       allActivity,
-      season,
+      group,
       firstObserved,
       byAnnotation,
     ],
@@ -316,7 +322,7 @@ export default function CuratorDirectory({
       "Organisation (Geo)",
       "Location (Geo)",
       "Joined Geo",
-      "Season",
+      "Group",
       "Community roles",
       "Observed actions",
       "Last observed",
@@ -358,7 +364,7 @@ export default function CuratorDirectory({
           head.org ?? "",
           c.geoProfile?.location?.name ?? "",
           joinedAt(c, first).at ?? "",
-          seasonOf(c, first)?.toUpperCase() ?? "",
+          GROUP_LABELS[peopleGroup(c, first, a)],
           [
             roles.geoTeam ? "Geo team" : "",
             roles.editor ? "Space editor" : "",
@@ -653,6 +659,7 @@ export default function CuratorDirectory({
             proposals = all.filter((e) => e.kind === "proposal").length,
             topic = c.profileContext?.topic,
             status = statusFor(c),
+            lastDebate = lastDebateAt(all),
             counts = [
               proposals
                 ? `${proposals} proposal${proposals === 1 ? "" : "s"}`
@@ -806,6 +813,15 @@ export default function CuratorDirectory({
                     </span>
                   )}
                   Last contribution {ago(context.last)}
+                  {lastDebate && (
+                    <span
+                      className="person-last-debate"
+                      title="When Geo recorded this person's most recent debate"
+                    >
+                      {" "}
+                      · Last debate {ago(lastDebate)}
+                    </span>
+                  )}
                 </span>
                 <ActivityRibbon
                   events={context.events}

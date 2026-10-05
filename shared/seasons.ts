@@ -1,19 +1,21 @@
-import type { Annotation, Curator, Snapshot } from "./model";
+import type { Annotation, Curator } from "./model";
+import { GEO_TEAM_ROLES } from "./model";
 
 /** Curator seasons split on when a person joined Geo. Season 2 began on 15 August 2026. */
 export const SEASON_CUTOFF = "2026-08-15T00:00:00.000Z";
 export type Season = "s1" | "s2";
-export const SEASON_LABELS: Record<Season, string> = {
+/** The three people pages. Geo's own people are contributors, not curators,
+ * so the groups never overlap: a Geo team member is never a Season 1 or 2 curator. */
+export type PeopleGroup = Season | "geo";
+export const GROUP_LABELS: Record<PeopleGroup, string> = {
   s1: "Season 1 curators",
   s2: "Season 2 curators",
+  geo: "Geo contributors",
 };
-/** Roles that belong on both season pages regardless of join date. */
-const CORE_ROLES = new Set([
-  "core-team",
-  "core-devs",
-  "content-editors",
-  "content-devs",
-]);
+export const SEASON_LABELS: Record<Season, string> = {
+  s1: GROUP_LABELS.s1,
+  s2: GROUP_LABELS.s2,
+};
 
 /** Geo's profile creation time is what Geo shows as "Joined". A person without a
  * profile falls back to their earliest observed contribution; with neither, the
@@ -37,28 +39,27 @@ export function seasonOf(
   if (!at) return null;
   return Date.parse(at) < Date.parse(SEASON_CUTOFF) ? "s1" : "s2";
 }
-/** Space editors and the Geo team stay visible on every season page. Private
- * team roles count only for signed-in editors, who receive annotations. */
-export function onEverySeason(
-  curator: Curator,
-  snapshot: Snapshot,
-  annotation?: Annotation,
-) {
+/** Geo contributors: people on Geo's public team list and, for signed-in
+ * editors, people with an assigned Geo team role. Visitors see the public list. */
+export function isGeoContributor(curator: Curator, annotation?: Annotation) {
   return (
     !!curator.geoProfile?.geoTeam ||
-    snapshot.memberships.some(
-      (m) => m.role === "editor" && curator.accountIds.includes(m.accountId),
-    ) ||
-    (!!annotation && CORE_ROLES.has(annotation.internalRole))
+    (!!annotation && annotation.internalRole in GEO_TEAM_ROLES)
   );
 }
-export function inSeason(
+export function peopleGroup(
   curator: Curator,
-  season: Season,
-  snapshot: Snapshot,
+  firstObserved: string | null,
+  annotation?: Annotation,
+): PeopleGroup {
+  if (isGeoContributor(curator, annotation)) return "geo";
+  return seasonOf(curator, firstObserved) ?? "s1";
+}
+export function inGroup(
+  curator: Curator,
+  group: PeopleGroup,
   firstObserved: string | null,
   annotation?: Annotation,
 ) {
-  if (onEverySeason(curator, snapshot, annotation)) return true;
-  return (seasonOf(curator, firstObserved) ?? "s1") === season;
+  return peopleGroup(curator, firstObserved, annotation) === group;
 }

@@ -113,6 +113,12 @@ export function geoSpaceUrl(id: string) {
   return `https://www.geobrowser.io/space/${id}`;
 }
 /** Geo NavUtils.toProposal uses the governance route and a proposalId query. */
+/** A Geo entity page, inside its space when the space is known. */
+export function geoEntityUrl(spaceId: string | null | undefined, id: string) {
+  return spaceId
+    ? `https://www.geobrowser.io/space/${encodeURIComponent(spaceId)}/${encodeURIComponent(id)}`
+    : `https://www.geobrowser.io/${encodeURIComponent(id)}`;
+}
 export function geoProposalUrl(spaceId: string, proposalId: string) {
   return `${geoSpaceUrl(encodeURIComponent(spaceId))}/governance?${new URLSearchParams({ proposalId })}`;
 }

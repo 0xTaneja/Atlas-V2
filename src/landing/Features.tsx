@@ -49,7 +49,7 @@ const features: Feature[] = [
     icon: Users,
     name: "People",
     title: "The people behind the knowledge.",
-    text: "Season 1 and Season 2 curators, with their Geo profile links, roles, locations, observed activity, three-profile comparison and CSV export.",
+    text: "Season 1 curators, Season 2 curators and Geo contributors on separate pages, with their Geo profile links, roles, locations, observed activity, three-profile comparison and CSV export. A Debates page follows every recorded debate, its participants and how the claim is voted.",
     visual: <PeopleVisual />,
     size: "narrow",
   },

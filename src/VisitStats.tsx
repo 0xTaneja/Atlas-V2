@@ -11,6 +11,8 @@ const PAGE_NAMES: Record<string, string> = {
   spaces: "Spaces",
   "season-1": "Season 1 curators",
   "season-2": "Season 2 curators",
+  "geo-contributors": "Geo contributors",
+  debates: "Debates",
   map: "Map",
   curator: "Curator profiles",
   proposals: "Proposals",

@@ -16,6 +16,7 @@ import "./infinite-scroll.css";
 import "./profile.css";
 import "./map.css";
 import "./controls.css";
+import "./debates.css";
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <Root />

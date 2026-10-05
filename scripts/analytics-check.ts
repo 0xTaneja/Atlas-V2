@@ -149,6 +149,20 @@ const snapshot: Snapshot = {
     },
   ],
 };
+// One recorded debate: Maya Chen for the claim, with Geo's current tally.
+snapshot.debates = [
+  {
+    id: "edit-0-7",
+    name: "Maya Chen vs. Sam Ortiz on Open data should stay free",
+    spaceId: "space-0",
+    spaceIds: ["space-0"],
+    createdAt: at(2),
+    claimId: "claim-1",
+    claimName: "Open data should stay free",
+    participants: [{ accountId: "account-0", stance: "supported" }],
+    votes: { agree: 3, disagree: 1 },
+  },
+];
 snapshot.curators.push({
   id: "archived-automation",
   accountIds: ["bot-account"],
@@ -610,14 +624,12 @@ try {
   await expect(page.getByLabel("Classification")).toHaveCount(0);
   await expect(page.locator(".community-pulse")).toHaveCount(0);
   await expect(page.locator(".insight-metrics")).toHaveCount(0);
-  // Debaters and Geo's team list are observed roles, filterable by anyone.
-  await page.getByLabel("Community role").selectOption("debater");
-  await expect(page.locator(".person-card")).toHaveCount(1);
-  await expect(page.locator(".person-card .profile-facts")).toContainText("Debater");
-  await page.getByLabel("Community role").selectOption("");
-  await page.getByLabel("Geo team").selectOption("geo");
-  await expect(page.locator(".person-card")).toHaveCount(1);
-  await page.getByLabel("Geo team").selectOption("");
+  // Season 1 holds the four February joiners; Maya Chen, on Geo's team, is a
+  // Geo contributor and belongs to that page instead.
+  await expect(page.locator(".people-caption b")).toHaveText("4");
+  await expect(
+    page.locator(".person-heading strong").filter({ hasText: "Maya Chen" }),
+  ).toHaveCount(0);
   // Season 1 holds one person whose last contribution is older than 90 days.
   await page.getByLabel("Filter by activity").selectOption("status:inactive");
   await expect(page.locator(".person-card")).toHaveCount(1);
@@ -635,20 +647,50 @@ try {
   await expect(page.locator(".person-card .profile-facts").first()).toContainText(
     "Joined",
   );
-  // Season 2 holds the three people whose Geo profile was created after 15
-  // August, plus Maya Chen, who is a space editor and on Geo's team list and
-  // so belongs to both season pages.
+  // Season 2 holds the three people whose Geo profile was created after 15 August.
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name: "Season 2 curators", exact: true })
     .click();
-  await expect(page.locator(".people-caption b")).toHaveText("4");
+  await expect(page.locator(".people-caption b")).toHaveText("3");
   await expect(
     page.locator(".person-heading strong").filter({ hasText: "Maya Chen" }),
-  ).toHaveCount(1);
-  await page.getByLabel("Community role").selectOption("s2");
-  await expect(page.locator(".people-caption b")).toHaveText("3");
+  ).toHaveCount(0);
+  // Geo contributors: Geo's team list, with the observed Debater role and the
+  // person's last debate on the card.
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Geo contributors", exact: true })
+    .click();
+  await expect(page.locator(".people-caption b")).toHaveText("1");
+  await expect(page.locator(".person-card .profile-facts")).toContainText("Geo team");
+  await expect(page.locator(".person-card .profile-facts")).toContainText("Debater");
+  await expect(page.locator(".person-last-debate")).toContainText("Last debate");
+  await page.getByLabel("Community role").selectOption("debater");
+  await expect(page.locator(".person-card")).toHaveCount(1);
   await page.getByLabel("Community role").selectOption("");
+  await page.getByLabel("Geo team").selectOption("geo");
+  await expect(page.locator(".person-card")).toHaveCount(1);
+  await page.getByLabel("Geo team").selectOption("");
+  await capture(page, "geo-contributors");
+  // Debates: every recorded debate with participants, stance and the claim's vote.
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Debates", exact: true })
+    .click();
+  await expect(page.locator(".debate-row")).toHaveCount(1);
+  await expect(page.locator(".debate-row h3")).toHaveText("Open data should stay free");
+  await expect(page.locator(".debate-row .stance-chip")).toHaveText(/For/);
+  await expect(page.locator(".debate-row-votes")).toContainText("3 agree");
+  await expect(page.locator(".debaters-list")).toContainText("Maya Chen");
+  await page.getByLabel("Debate space").selectOption("space-1");
+  await expect(page.locator(".debate-row")).toHaveCount(0);
+  await page.getByLabel("Debate space").selectOption("all");
+  await page.getByLabel("Sort debates").selectOption("votes");
+  await expect(page.locator(".debate-row")).toHaveCount(1);
+  await capture(page, "debates-desktop");
+  await page.locator(".debate-participant button").first().click();
+  await expect(page.locator(".profile-title h2")).toHaveText("Maya Chen");
   await capture(page, "season-2");
   await page
     .getByRole("navigation", { name: "Main navigation" })
@@ -670,6 +712,11 @@ try {
   expect(
     await page.locator(".person-heading strong").first().innerText(),
   ).not.toBe(descendingFirst);
+  // The work labels belong to Maya Chen, who is a Geo contributor.
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Geo contributors", exact: true })
+    .click();
   await page
     .getByLabel("Filter by activity")
     .selectOption("tag:active-injection");
@@ -1000,9 +1047,13 @@ try {
     await mobile.goto(`${base}/#health`);
     await expect(mobile.locator(".space-health")).toBeVisible();
     await capture(mobile, `health-mobile-${width}`);
-    await mobile.goto(`${base}/#curators`);
+    await mobile.goto(`${base}/#geo-contributors`);
     await expect(mobile.getByLabel("Filter by activity")).toBeVisible();
     await capture(mobile, `people-mobile-${width}`);
+    await mobile.goto(`${base}/#debates`);
+    await expect(mobile.locator(".debate-row")).toHaveCount(1);
+    await capture(mobile, `debates-mobile-${width}`);
+    await mobile.goto(`${base}/#geo-contributors`);
     await mobile
       .getByLabel("Filter by activity")
       .selectOption("tag:active-community-calls");

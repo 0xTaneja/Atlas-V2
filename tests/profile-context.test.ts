@@ -4,7 +4,7 @@ import { mapGeoProfile, profileLink } from "../server/geo-profiles";
 import { debateEvents, mapDebate } from "../server/debates";
 import { positions, voteTitle } from "../server/votes";
 import { countryPoint } from "../shared/countries";
-import { inSeason, joinedAt, seasonOf } from "../shared/seasons";
+import { inGroup, joinedAt, peopleGroup, seasonOf } from "../shared/seasons";
 import { matchesKind } from "../shared/analytics";
 import type { Activity, Curator, Snapshot } from "../shared/model";
 
@@ -108,20 +108,28 @@ test("profile mapping keeps only public facts, orders bio blocks and drops templ
   assert.deepEqual(earth.location, { name: "Planet Earth", source: "geo", relation: "lives-in" });
 });
 
-test("seasons split on the profile Joined date with an activity fallback, and editors stay on both pages", () => {
+test("seasons split on the profile Joined date with an activity fallback; Geo contributors form their own group", () => {
   const s1 = curator("a", { geoProfile: { checkedAt: "", joinedAt: "2026-02-06T00:00:00Z", links: [], organizations: [], roles: [], skills: [], education: [] } });
   const s2 = curator("b", { geoProfile: { checkedAt: "", joinedAt: "2026-08-15T00:00:00Z", links: [], organizations: [], roles: [], skills: [], education: [] } });
+  const team = curator("t", { geoProfile: { checkedAt: "", joinedAt: "2026-02-06T00:00:00Z", links: [], organizations: [], roles: [], skills: [], education: [], geoTeam: true } });
   const noProfile = curator("c");
   assert.equal(seasonOf(s1, null), "s1");
   assert.equal(seasonOf(s2, null), "s2");
   assert.equal(seasonOf(noProfile, "2026-09-01T00:00:00Z"), "s2");
   assert.equal(seasonOf(noProfile, null), null);
   assert.equal(joinedAt(noProfile, "2026-09-01T00:00:00Z").source, "activity");
-  const snap = snapshot({ memberships: [{ accountId: "a", spaceId: "space", role: "editor" }] });
-  assert.equal(inSeason(s1, "s2", snap, null), true);
-  assert.equal(inSeason(s2, "s1", snap, null), false);
-  assert.equal(inSeason(noProfile, "s1", snap, null), true);
-  assert.equal(inSeason(s2, "s1", snap, null, { curatorId: "b", status: "new", tier: "", internalRole: "core-team", rating: 0, notes: "", riskState: "none", accountType: "unknown", revision: 0, updatedAt: "", updatedBy: "", provenance: [], conflicts: [] }), true);
+  // A space editor is still a curator of their season, never on another season's page.
+  assert.equal(peopleGroup(s1, null), "s1");
+  assert.equal(inGroup(s1, "s2", null), false);
+  assert.equal(peopleGroup(s2, null), "s2");
+  assert.equal(peopleGroup(noProfile, null), "s1", "an unknown join date reads as Season 1");
+  // Geo's team is a separate group whatever the join date; the public list
+  // counts for everyone, an assigned Geo role only for editors with annotations.
+  assert.equal(peopleGroup(team, null), "geo");
+  assert.equal(inGroup(team, "s1", null), false);
+  const role = { curatorId: "b", status: "new" as const, tier: "" as const, internalRole: "core-team" as const, rating: 0, notes: "", riskState: "none" as const, accountType: "unknown" as const, revision: 0, updatedAt: "", updatedBy: "", provenance: [], conflicts: [] };
+  assert.equal(peopleGroup(s2, null, role), "geo");
+  assert.equal(peopleGroup(s2, null, { ...role, internalRole: "debater" }), "s2", "a retained Debater value is not a Geo role");
 });
 
 test("debate records become participant contributions with stance; recorders and non-personal targets are excluded", () => {

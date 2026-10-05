@@ -22,7 +22,7 @@ import type { Activity, Annotation, Curator, Snapshot } from "../shared/model";
 import { headline } from "../shared/profile-links";
 import { joinedAt, seasonOf } from "../shared/seasons";
 import { positions, stanceLabel } from "../shared/votes";
-import { geoSpaceUrl, geoProposalUrl } from "../shared/spaces";
+import { geoEntityUrl, geoSpaceUrl, geoProposalUrl } from "../shared/spaces";
 import { api } from "./api";
 import { Avatar, date } from "./DataViews";
 import ActivityTags from "./ActivityTags";
@@ -40,10 +40,6 @@ export type ProfileTab =
   | "posts"
   | "activity"
   | "achievements";
-const geoEntityUrl = (spaceId: string | null | undefined, id: string) =>
-  spaceId
-    ? `https://www.geobrowser.io/space/${encodeURIComponent(spaceId)}/${encodeURIComponent(id)}`
-    : `https://www.geobrowser.io/${encodeURIComponent(id)}`;
 const hueOf = (id: string) =>
   [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
 const count = (n: number | null | undefined) =>
