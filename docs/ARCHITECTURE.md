@@ -48,6 +48,10 @@ Both new and retained signed-wallet API authentication reuse opaque 12-hour Http
 
 Local avatars use bounded 192-pixel derivatives; source files remain intact. Unavailable or still-loading remote images show initials. DM Sans and its license are shipped locally. Shared type and colour tokens in `src/workspace.css` now drive all three active stylesheets: neutral reading surfaces, ink text, blue-grey navigation and teal actions. Product headings use semibold DM Sans; Georgia is confined to the wordmark. [Typography decisions and rendered measurements](TYPOGRAPHY.md) document the scale and verification scope.
 
+## Serving the snapshot
+
+`server/world.ts` serializes the public snapshot once per stored version and keeps it Brotli- and gzip-compressed (about one sixth of the JSON size). Each request reads only the snapshot node's `updatedAt` and avatar write lock from Neo4j, not the document; the document is reread when either changes, and at least every ten minutes so a restore is noticed. The response carries an ETag. The workspace sends it back on its one-minute poll (`src/snapshotPreload.ts`, `fetchWorld`) and an unchanged snapshot answers 304 with no body; a tab in the background skips polls and catches up when shown. Before this, every poll downloaded the whole uncompressed snapshot, which was most of the service's network egress.
+
 ## Public profile context
 
 `server/profile-context.ts` enriches `/api/world` after database/cache selection. It reads the preserved `data/legacy/curators.json` once and joins only a single exact `legacyIds` value. The public projection contains topic, normalized platform-restricted HTTPS links and finite historical follower counts. No private annotations are spread from legacy records, and neither the database nor the factual cache is rewritten. Multiple legacy associations remain unresolved.

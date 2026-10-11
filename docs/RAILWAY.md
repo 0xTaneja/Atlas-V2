@@ -24,8 +24,9 @@ Attach a volume at **`/data`**. Add these service variables:
 | `NEO4J_server_memory_heap_max__size` | `768m` |
 | `NEO4J_server_memory_pagecache_size` | `256m` |
 | `NEO4J_dbms_usage__report_enabled` | `false` |
+| `NEO4J_db_tx__log_rotation_retention__policy` | `512M size` |
 
-Keep the image's default start command. No public domain, public Bolt proxy, or publicly accessible Neo4j Browser is needed. Wait for the database log to show **Started**. Allow about 2 GB memory for this service initially, then inspect actual usage.
+Keep the image's default start command. No public domain, public Bolt proxy, or publicly accessible Neo4j Browser is needed. Wait for the database log to show **Started**. Set the service's memory limit to **2 GB** (Settings → Resource Limits). Without a limit, the operating system's cache of the transaction logs counts as the service's memory and grew past 5 GB in production while the JVM itself stayed near 1 GB; the retention variable keeps those logs to about 512 MB.
 
 The `::` listener accepts private IPv6 connections. Other services reach this service through `neo4j.railway.internal:7687`. [Railway private networking](https://docs.railway.com/networking/private-networking), [reference variables](https://docs.railway.com/variables).
 

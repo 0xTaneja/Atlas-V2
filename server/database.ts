@@ -43,6 +43,16 @@ export async function readGraphSnapshot(): Promise<Snapshot | null> {
   );
   return r.records.length ? JSON.parse(r.records[0].get("json")) : null;
 }
+/** Changes whenever the stored document does: a sync stamps updatedAt and an
+ * avatar refresh bumps its write lock. Reading it leaves the document unread. */
+export async function graphSnapshotVersion(): Promise<string | null> {
+  const r = await database().executeQuery(
+    "MATCH (s:AtlasSnapshot {id:$id}) RETURN s.updatedAt AS at, s.avatarWriteLock AS lock",
+    { id: NETWORK },
+  );
+  const row = r.records[0];
+  return row ? `${row.get("at") ?? ""}:${row.get("lock") ?? 0}` : null;
+}
 export async function hasGraphSnapshot(): Promise<boolean> {
   const r = await database().executeQuery(
     "MATCH (s:AtlasSnapshot {id:$id}) RETURN s.json IS NOT NULL AS ready",

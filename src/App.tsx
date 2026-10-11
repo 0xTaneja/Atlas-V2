@@ -55,7 +55,7 @@ import type { PeopleGroup } from "../shared/seasons";
 import { matchesCurator } from "../shared/curator-context";
 import TraceDialog from "./TraceDialog";
 import InfiniteScroll from "./InfiniteScroll";
-import { takePreloadedSnapshot } from "./snapshotPreload";
+import { fetchWorld, takePreloadedSnapshot } from "./snapshotPreload";
 import Login from "./auth/Login";
 import { clearLoginIntent, pendingLoginMode } from "./auth/intent";
 import { Assessment, CompletedReview } from "./TraceReview";
@@ -206,7 +206,7 @@ export default function App() {
   }, []);
   const refresh = useCallback(async () => {
     try {
-      setSnapshot(await (takePreloadedSnapshot() ?? api<Snapshot>("/world")));
+      setSnapshot(await (takePreloadedSnapshot() ?? fetchWorld()));
       setError("");
     } catch (e) {
       setError((e as Error).message);
@@ -241,11 +241,20 @@ export default function App() {
         .then((r) => setDb(r.database))
         .catch(() => setDb("unavailable"));
     health();
+    // A tab in the background skips polls and catches up when it is shown again.
     const poll = setInterval(() => {
+      if (document.visibilityState === "hidden") return;
       refresh();
       health();
     }, 60000);
-    return () => clearInterval(poll);
+    const shown = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", shown);
+    return () => {
+      clearInterval(poll);
+      document.removeEventListener("visibilitychange", shown);
+    };
   }, [refresh]);
   useEffect(() => {
     setReviewsReady(false);

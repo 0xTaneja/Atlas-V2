@@ -105,6 +105,30 @@ test("API access controls and Neo4j review concurrency", async (t) => {
             assert.equal(key in c, false);
       },
     );
+    await t.test(
+      "the world payload is compressed and an unchanged snapshot answers 304",
+      async () => {
+        const first = await request("/api/world", {
+          headers: { "Accept-Encoding": "gzip" },
+        });
+        if (first.status === 503) return;
+        const tag = first.headers.get("ETag");
+        assert.ok(tag, "the snapshot carries a validator");
+        assert.equal(first.headers.get("Content-Encoding"), "gzip");
+        const body = await first.json();
+        const again = await request("/api/world", {
+          headers: { "If-None-Match": tag! },
+        });
+        assert.equal(again.status, 304);
+        assert.equal((await again.arrayBuffer()).byteLength, 0);
+        const plain = await request("/api/world", {
+          headers: { "Accept-Encoding": "identity" },
+        });
+        assert.equal(plain.headers.get("Content-Encoding"), null);
+        assert.equal(plain.headers.get("ETag"), tag);
+        assert.deepEqual(await plain.json(), body);
+      },
+    );
     if (!(await dbReady())) {
       await t.test(
         "live Neo4j login, backup round-trip, concurrency and durable evidence",

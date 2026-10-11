@@ -11,7 +11,6 @@ import {
   hasGraphSnapshot,
   getAnnotations,
   getAudit,
-  readGraphSnapshot,
   RevisionConflict,
   saveAnnotation,
 } from "./database";
@@ -29,9 +28,9 @@ import {
   resolveReviewEvidence,
 } from "../shared/review-schema";
 import { csvCell, tierForRating, type Snapshot } from "../shared/model";
-import { addProfileContext } from "./profile-context";
 import { authConfig, createPrivyLogin } from "./privy";
 import { isVisitPage, VisitLog } from "./visits";
+import { plainWorld, publicWorld } from "./world";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -71,34 +70,30 @@ app.use("/api", (_req, res, next) => {
   }
   next();
 });
-app.get("/api/world", async (_req, res) => {
-  let snapshot: Snapshot | null = null;
-  try {
-    snapshot = await readGraphSnapshot();
-  } catch {
-    /* The durable source cache keeps public exploration available during database outages. */
-  }
-  if (!snapshot) {
-    snapshot = await readJson<Snapshot | null>(
-      resolve(DATA, "snapshot.json"),
-      null,
-    );
-    if (snapshot)
-      snapshot.coverage.push({
-        source: "Read cache",
-        state: "partial",
-        detail:
-          "Serving the saved Geo snapshot while the graph database is unavailable. Private review writes remain disabled.",
-      });
-  }
-  if (!snapshot) {
+app.get("/api/world", async (req, res) => {
+  const world = await publicWorld();
+  if (!world) {
     res
       .status(503)
       .json({ error: "Atlas is preparing its first source snapshot." });
     return;
   }
-  // Only the factual snapshot is public. Migration annotations and review records never enter this response.
-  res.json(await addProfileContext(snapshot));
+  // The workspace polls every minute; an unchanged snapshot answers 304 with no body.
+  res.setHeader("ETag", world.etag);
+  res.setHeader("Vary", "Accept-Encoding");
+  // Compared directly: fetch adds Cache-Control: no-cache to any request that
+  // carries If-None-Match, which Express's req.fresh treats as a forced reload.
+  const tags = req.get("If-None-Match")?.split(",") ?? [];
+  if (tags.some((t) => t.trim().replace(/^W\//, "") === world.etag)) {
+    res.status(304).end();
+    return;
+  }
+  res.type("json");
+  const encoding = req.acceptsEncodings("br", "gzip");
+  if (encoding === "br" || encoding === "gzip") {
+    res.setHeader("Content-Encoding", encoding);
+    res.send(encoding === "br" ? world.br : world.gzip);
+  } else res.send(await plainWorld(world));
 });
 app.get("/api/proposals/:id/content", async (req, res) => {
   try {
